@@ -50,7 +50,7 @@ const st=document.createElement('style');
 st.textContent=`#editor.ed{background:var(--ed-fondo);padding:0 16px 16px}
 html:has(#editor.ed),html:has(#editor.ed) body{overflow:hidden}
 .tb{position:sticky;top:0;z-index:3;background:color-mix(in srgb,var(--ed-fondo) 91%,transparent);backdrop-filter:blur(6px);margin:0 -16px;padding:14px 16px 8px;border-bottom:1px solid var(--linea-2)}
-.pg{background:linear-gradient(90deg,#f1f3f8 0,#f1f3f8 34px,#fff 34px);max-width:794px;min-height:1123px;margin:10px auto 40px;padding:48px 56px;box-shadow:0 2px 14px #0003;font-size:16px;line-height:var(--lh,1.35);font-family:Arial,"Helvetica Neue",Helvetica,sans-serif;color:#1d2233;--azul:var(--azul-base);--azul-tx:var(--azul-base);--tx:var(--tx-base);--gris:var(--gris-base);--linea:var(--linea-base);--oro-texto:var(--oro-texto-base)}
+.pg{background:linear-gradient(90deg,#f1f3f8 0,#f1f3f8 34px,#fff 34px);max-width:794px;min-height:1123px;margin:10px auto 40px;padding:48px 56px;box-shadow:0 2px 14px #0003;font-size:16px;line-height:var(--lh,1.35);font-family:sans-serif;color:#1d2233;--azul:var(--azul-base);--azul-tx:var(--azul-base);--tx:var(--tx-base);--gris:var(--gris-base);--linea:var(--linea-base);--oro-texto:var(--oro-texto-base)}
 @media(max-width:700px){.pg{padding:20px 14px 20px 44px;min-height:80vh}}
 .le{outline:none;min-height:400px}.ln{white-space:pre-wrap;min-height:1.35em}
 :root[data-modo=oscuro] .pg{background:linear-gradient(90deg,var(--pg-pre2) 0,var(--pg-pre2) 34px,var(--hoja-pre) 34px);filter:invert(1) hue-rotate(180deg);box-shadow:none}
@@ -490,7 +490,7 @@ export function abrir(s,alCerrar,opc={}){
   const hojaHtml=(ls=lineasDe())=>ls.map(l=>`<div class="ln" data-n="${l.n||0}" style="font-size:${px(l)}px;${l.a?'text-align:'+l.a+';':''}padding-left:${(l.n||0)*28}px">${htmlLinea(l)}</div>`).join('');
   const cnt=()=>{const e=$('#cnt',ov);if(!e)return;const le=$('#le',ov),t=le?le.innerText:lineasDe().map(plano).join('\n'),n=t.trim()?t.trim().split(/\s+/).length:0;e.textContent=n+' palabras \u00b7 '+t.replace(/\n/g,'').length+' caracteres'};
   const optsFuente=()=>{
-    const cur=(modo==='letra'?ed.fuente:ed.fuenteA)||'Est\u00e1ndar (Arial)',op=n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`;
+    const cur=(modo==='letra'?ed.fuente:ed.fuenteA)||'Sans-serif',op=n=>`<option ${n===cur?'selected':''}>${esc(n)}</option>`;
     const todas=[...Object.keys(FIJAS),...PROPOR,...LOCALES];
     return todas.map(op).join('')+(todas.includes(cur)?'':`<option selected>${esc(cur)}</option>`)
       +(window.queryLocalFonts&&!LOCALES.length?'<option value="__local">Cargar fuentes de este equipo...</option>':'');
@@ -749,7 +749,7 @@ export function abrir(s,alCerrar,opc={}){
     else if(t.id==='zm'){zoom=+t.value;ov.querySelector('.pg').style.zoom=zoom/100}
     else if(t.id==='ff'){
       if(t.value==='__local')return cargarLocales();
-      const v=t.value==='Est\u00e1ndar (Arial)'?'':t.value;
+      const v=t.value==='Sans-serif'?'':t.value;
       if(modo==='letra')ed.fuente=v;else ed.fuenteA=v;
       ov.querySelector('.pg').style.fontFamily=cssFuente(v)}};
   ov.onkeydown=e=>{

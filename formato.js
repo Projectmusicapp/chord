@@ -13,7 +13,7 @@
 //                      OJO: el rojo de la paleta (#B3161E) es a propósito distinto al rojo de los acordes (#B3261E, ver ROJO en editor.js
 //                      y ROJOV en hoja.js): ese rojo exacto se muestra con el color de acordes que cada cuenta elige en Tema.
 // =====================================================================
-export const FIJAS={'Est\u00e1ndar (Arial)':'','Courier New':'"Courier New",Courier,monospace','Consolas':'Consolas,"Courier New",monospace','Lucida Console':'"Lucida Console",Monaco,monospace','Menlo / Monaco':'Menlo,Monaco,"Courier New",monospace'};
+export const FIJAS={'Sans-serif':'','Courier New':'"Courier New",Courier,monospace','Consolas':'Consolas,"Courier New",monospace','Lucida Console':'"Lucida Console",Monaco,monospace','Menlo / Monaco':'Menlo,Monaco,"Courier New",monospace'};
 export const PROPOR=['Arial','Calibri','Cambria','Century Gothic','Comic Sans MS','Georgia','Segoe UI','Tahoma','Times New Roman','Trebuchet MS','Verdana'];
 export const cssFuente=n=>!n?'':(FIJAS[n]||('"'+String(n).replace(/["\\<>]/g,'')+'",sans-serif'));
 export const OKC=/^(#[0-9a-f]{3,8}|rgba?\([\d\s,.]+\))$/i;
