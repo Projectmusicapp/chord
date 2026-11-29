@@ -54,7 +54,7 @@ html:has(#editor.ed),html:has(#editor.ed) body{overflow:hidden}
 @media(max-width:700px){.pg{padding:20px 14px 20px 44px;min-height:80vh}}
 .le{outline:none;min-height:400px}.ln{white-space:pre-wrap;min-height:1.35em}
 :root[data-modo=oscuro] .pg{background:linear-gradient(90deg,var(--pg-pre2) 0,var(--pg-pre2) 34px,var(--hoja-pre) 34px);filter:invert(1) hue-rotate(180deg);box-shadow:none}
-:root[data-modo=oscuro] .pg [style*="background-color"]{filter:invert(1) hue-rotate(180deg)}
+:root[data-modo=oscuro] .pg [style*="background-color"]:not([style*="initial"]):not([style*="transparent"]):not([style*="rgba(0, 0, 0, 0)"]):not([style*="rgba(0,0,0,0)"]){filter:invert(1) hue-rotate(180deg)}
 .ln [data-k]{font-weight:700;color:var(--acorde,#b3261e)}
 .fl{overflow-x:auto}.fl .ln{white-space:pre}
 .rib{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px}.rib .sp{width:1px;height:24px;background:var(--linea-2);margin:0 4px}
@@ -362,6 +362,13 @@ export function abrir(s,alCerrar,opc={}){
   };
   const repintaHoja=()=>{const le=$('#le',ov);if(!le)return;le.innerHTML=hojaHtml();cnt()};   // redibuja solo la hoja (la barra no se toca)
   const recompone=()=>{const S=captura();if(!S)return;repintaHoja();ponSel(S.a,S.b)};          // deja el DOM limpio (una línea = un div)
+  // limpiaTrasBorrar: al borrar (Retroceso, Supr, cortar...) el navegador puede dejar tramos con estilos propios
+  // (p. ej. al subir una línea a la anterior mete un <span> con fondo «initial», que en modo oscuro hacía invisible el texto).
+  // Se redibuja la hoja limpia, igual que al pegar. No actúa mientras se compone un acento (isComposing).
+  const limpiaTrasBorrar=e=>{
+    if(!e||e.isComposing||!/^delete/.test(e.inputType||''))return;
+    try{recompone()}catch(_){}
+  };
   const posCaret=()=>{const r=rangoActual();if(!r||!r.collapsed)return null;const ln=lineaDe(r.startContainer);return ln?{ln,pos:desplazamiento(ln,r.startContainer,r.startOffset)}:null};
   const copiaFmt=(c,l)=>{const o={};FMT.forEach(k=>{if(c[k]!=null)o[k]=c[k]});o.s=c.s||px(l);return o};   // el formato de una letra (para el pincel)
 
@@ -724,7 +731,7 @@ export function abrir(s,alCerrar,opc={}){
   ov.addEventListener('keyup',e=>{if(e.target.id==='le')marcarBotones()});
   ov.addEventListener('scroll',e=>{if(e.target.classList&&e.target.classList.contains('rib'))cierraPop()},true);   // en móvil, al desplazar la barra se cierran los desplegables
   ov.oninput=e=>{const t=e.target;
-    if(t.id==='le'){marcarTecleado(e);cnt();programaPunto();marcarBotones();return}
+    if(t.id==='le'){marcarTecleado(e);limpiaTrasBorrar(e);cnt();programaPunto();marcarBotones();return}
     if(t.id==='eq'){eq=t.value;verEt=true;const l=ov.querySelector('.lista');l.hidden=false;l.innerHTML=listaEt();return}
     if(t.id==='ti')ed.titulo=t.value;
   };
