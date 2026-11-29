@@ -242,12 +242,12 @@ export const vistas={};
 // no va aquí: se abre como «Configuración» desde el menú de la cuenta, en la cabecera.
 const menuDe=()=>[['calendario','cal','Calendario','Eventos y ensayos'],['repertorio','mus','Repertorio','Misas, eventos y PDF'],['canciones','dsc','Canciones','Letras y acordes'],['escalas','usr','Escalas','Equipos por día']];
 // ===== CHIGO · menú de las cuentas «Usuario» =====
-// Esas cuentas ven «Repertorio» y «Canciones» en la barra (Inicio sigue en el logo).
+// Esas cuentas ven «Calendario», «Repertorio» y «Canciones» en la barra (Inicio sigue en el logo).
 // «Mi lista» ya no es una pantalla aparte: es una pestaña dentro de Repertorio, para todos los niveles.
-// No pueden abrir Calendario ni Escalas aunque escriban la dirección.
-const menuUsuario=[['repertorio','mus','Repertorio','Misas, eventos y tu lista'],['canciones','dsc','Canciones','Letras y acordes']];
+// No pueden abrir Escalas aunque escriban la dirección. En Calendario y Repertorio solo editan lo que crearon ellas.
+const menuUsuario=[['calendario','cal','Calendario','Eventos y ensayos'],['repertorio','mus','Repertorio','Misas, eventos y tu lista'],['canciones','dsc','Canciones','Letras y acordes']];
 const esSoloVer=()=>nivelActivo()==='usuario';
-const BLOQUEADAS_SOLO_VER=['calendario','escalas'];
+const BLOQUEADAS_SOLO_VER=['escalas'];
 // ===== FIN CHIGO =====
 const vista=()=>location.hash.slice(1)||'inicio';
 let vistaAnterior=null,todoCargado=false;

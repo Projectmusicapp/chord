@@ -1,5 +1,5 @@
 // ===== PANTALLA: CALENDARIO (mes + panel de detalles del día) =====
-import {$,esc,guardar,crear,eliminar,vistas,ic,modal,escucharPropio,puedeEditar,ambitoActual} from "./base.js";
+import {$,esc,guardar,crear,eliminar,vistas,ic,modal,escucharPropio,puedeEditar,ambitoActual,nivelActivo,sesion} from "./base.js";
 import {E as ED,alCambiar} from "./estado.js";
 import {infoLiturgica,codigoPais,alCambiarLiturgia,vistaDia,puntoColor} from "./liturgico.js";   // tiempo litúrgico (ver liturgico.js)
 
@@ -73,18 +73,26 @@ const idDia=f=>{const a=ambitoActual();return a?a+'_'+f:f};
 const diaDe=(lista,f)=>lista.find(x=>(x.fecha||x.id)===f);
 let E=[],D=[],R=[],el=null,mes=new Date(),sel=ymd(new Date()),form=null;
 mes.setDate(1);
+// ===== Reglas del Usuario (las mismas que en Repertorio) =====
+// Lo de la misión solo lo MIRA; lo que crea él (privado:true + duenoId) lo ve y lo edita solo él.
+const yo=()=>{const s=sesion();return s?s.id:null};
+const esUsuario=()=>nivelActivo()==='usuario';
+const esMio=x=>!!x.duenoId&&x.duenoId===yo();
+const visible=x=>!x.privado||esMio(x);
+const puedeCon=e=>puedeEditar()||esMio(e);      // ¿puede editar/eliminar este evento?
+const enlaceVer=id=>location.origin+location.pathname+'#ver/'+id;
 // Qué se muestra del tiempo litúrgico (menú ⋮ de arriba; se recuerda en este dispositivo).
 const OPC={solemnidades:true,fiestas:true,libres:false};let litAbierto=false;
 try{Object.assign(OPC,JSON.parse(localStorage.getItem('cal-liturgia-2')||'{}'))}catch(e){}
 const guardarOpc=()=>{try{localStorage.setItem('cal-liturgia-2',JSON.stringify(OPC))}catch(e){}};
 const pill=e=>`<span class="p" style="background:${e.color}" aria-hidden="true">${esc(e.titulo)}</span>`;
 
-escucharPropio('eventos',l=>{E=l;pCal();if(!form)pPan()});
+escucharPropio('eventos',l=>{E=l.filter(visible);pCal();if(!form)pPan()});
 escucharPropio('dias',l=>{D=l;pCal();if(!form)pPan()});
 alCambiarLiturgia(()=>{pCal();if(!form)pPan()});   // cuando cargan las misiones se conoce el país y se añaden sus fiestas
 // Los repertorios (ya filtrados por misión) se leen de estado.js en vez de escucharlos por
 // cuenta propia, para no leer la colección dos veces (ver el comentario al principio de ese archivo).
-alCambiar(()=>{R=ED.repertorios.filter(r=>!r.miLista&&!r.privado);pCal();if(!form)pPan()});   // sin las «Mi lista» ni los repertorios personales de cuentas «Usuario»   // los llena la Parte 3
+alCambiar(()=>{R=ED.repertorios.filter(r=>!r.miLista&&visible(r));pCal();if(!form)pPan()});   // sin las «Mi lista»; los personales de un «Usuario» solo los ve él   // los llena la Parte 3
 vistas.calendario=e=>{
   el=e;form=null;sel=ymd(new Date());mes=new Date();mes.setDate(1);
   el.innerHTML='<div class="cols"><section class="c2" id="cal" aria-label="Calendario del mes"></section><aside class="c2 pan" id="pan" aria-live="polite"></aside></div>';
@@ -117,11 +125,11 @@ function pPan(){
   const evs=E.filter(e=>e.fecha===sel).sort((a,b)=>(a.hora||'').localeCompare(b.hora||'')),hl=diaDe(D,sel);
   const deEventos=new Set(evs.map(e=>e.repertorioId).filter(Boolean));
   const rs=R.filter(r=>r.fecha===sel&&!deEventos.has(r.id));   // repertorios del día que no pertenecen a un evento (se muestran como antes)
-  const editar=puedeEditar();
+  const editar=puedeEditar(),crea=!!nivelActivo();   // editar: todo el calendario · crea: puede añadir lo suyo (también el Usuario)
   // repEv: el botón de repertorio de cada evento (abre el suyo o permite crear/elegir uno)
   const repEv=e=>{const r=e.repertorioId&&R.find(x=>x.id===e.repertorioId);
-    return r?`<div class="evr"><button class="evrep" data-rep="${r.id}" title="Abrir repertorio">${ic('mus',14)}<span>${esc(r.nombre||'Repertorio')}</span></button>${editar?`<button class="ic evq" data-erq="${e.id}" aria-label="Quitar el repertorio de \u00ab${esc(e.titulo)}\u00bb" title="Quitar repertorio del evento">${ic('x',14)}</button>`:''}</div>`
-      :(editar?`<button class="evrep nuevo" data-erp="${e.id}">${ic('pls',14)}<span>Repertorio</span></button>`:'')};
+    return r?`<div class="evr"><button class="evrep" data-rep="${r.id}" title="Abrir repertorio">${ic('mus',14)}<span>${esc(r.nombre||'Repertorio')}</span></button>${puedeCon(e)?`<button class="ic evq" data-erq="${e.id}" aria-label="Quitar el repertorio de \u00ab${esc(e.titulo)}\u00bb" title="Quitar repertorio del evento">${ic('x',14)}</button>`:''}</div>`
+      :(puedeCon(e)?`<button class="evrep nuevo" data-erp="${e.id}">${ic('pls',14)}<span>Repertorio</span></button>`:'')};
   let h=`<div class="fecha"><h2>${DIA[dt.getDay()]} ${Dd}${hoy?'<span class="hoyb">Hoy</span>':''}</h2><small>${MES[M-1]} de ${Y}</small></div>`;
   if(form){
     h+=`<div class="fev"><h3 style="margin:0">${form.id?'Editar evento':'Nuevo evento'}</h3>
@@ -131,11 +139,11 @@ function pPan(){
       <div class="pie"><button class="sec" data-no>Cancelar</button><button data-ok>${form.id?'Guardar cambios':'Guardar evento'}</button></div></div>`;
   }else{
     h+=bloqueLit(dt);
-    h+=(evs.map(e=>`<div class="ev"><span class="bar" style="background:${e.color}"></span><div class="t"><b>${esc(e.titulo)}</b>${e.hora?`<span class="hora">${esc(e.hora)}</span>`:''}${e.notas?`<small>${esc(e.notas)}</small>`:''}${repEv(e)}</div>${editar?`<button class="ic" data-e="${e.id}" aria-label="Editar \u00ab${esc(e.titulo)}\u00bb" title="Editar">${ic('edt',16)}</button><button class="ic rj" data-x="${e.id}" aria-label="Eliminar \u00ab${esc(e.titulo)}\u00bb" title="Eliminar">${ic('trs',16)}</button>`:''}</div>`).join('')||'<p class="vac" style="margin:0">No hay eventos este d\u00eda.</p>')
+    h+=(evs.map(e=>`<div class="ev"><span class="bar" style="background:${e.color}"></span><div class="t"><b>${esc(e.titulo)}</b>${e.hora?`<span class="hora">${esc(e.hora)}</span>`:''}${e.notas?`<small>${esc(e.notas)}</small>`:''}${repEv(e)}</div>${puedeCon(e)?`<button class="ic" data-e="${e.id}" aria-label="Editar \u00ab${esc(e.titulo)}\u00bb" title="Editar">${ic('edt',16)}</button><button class="ic rj" data-x="${e.id}" aria-label="Eliminar \u00ab${esc(e.titulo)}\u00bb" title="Eliminar">${ic('trs',16)}</button>`:''}</div>`).join('')||'<p class="vac" style="margin:0">No hay eventos este d\u00eda.</p>')
       +rs.map(r=>`<div class="ev rp"><div class="t" style="display:flex;align-items:center;gap:10px;font-weight:700;color:var(--azul-tx)">${ic('mus',18)} ${esc(r.nombre)}</div><button data-rep="${r.id}">Abrir</button></div>`).join('')
-      +(editar?`<button data-add>${ic('pls',16)} A\u00f1adir evento</button>
-      <button class="sec" data-rd>${ic('mus',16)} Crear repertorio para este d\u00eda</button>
-      <div class="linea"></div>
+      +(crea?`<button data-add>${ic('pls',16)} A\u00f1adir evento</button>
+      <button class="sec" data-rd>${ic('mus',16)} Crear repertorio para este d\u00eda</button>`:'')
+      +(editar?`<div class="linea"></div>
       <div class="resaltar"><span id="rl">Resaltar d\u00eda</span><div class="colores" role="group" aria-labelledby="rl">${COL.map(c=>`<button class="sw${hl&&hl.color===c?' on':''}" data-sw="${c}" style="background:${c}" aria-label="${NCOL[c]}" aria-pressed="${!!(hl&&hl.color===c)}" title="${NCOL[c]}"></button>`).join('')}</div>${hl?'<button class="lnk" data-hq>Quitar</button>':''}</div>`:'');
   }
   $('#pan').innerHTML=h;
@@ -169,21 +177,24 @@ function clic(e){
   if(d.nav!=null){mes=d.nav==='0'?new Date():new Date(mes.getFullYear(),mes.getMonth()+ +d.nav,1);mes.setDate(1);if(d.nav==='0')sel=ymd(new Date());form=null;pCal();pPan();$(`[data-nav="${d.nav}"]`).focus()}
   else if(d.dia){sel=d.dia;form=null;pCal();pPan();const b=$(`[data-dia="${sel}"]`);if(b)b.focus()}
   else if(d.add!=null){form={titulo:'',hora:'',color:COL[0],notas:''};pPan();$('#ft').focus()}
-  else if(d.e){form={...E.find(x=>x.id===d.e)};pPan();$('#ft').focus()}
-  else if(d.x){const v=E.find(x=>x.id===d.x);eliminar('eventos',v,'el evento "'+v.titulo+'"')}
+  else if(d.e){if(!puedeCon(E.find(x=>x.id===d.e)||{}))return;form={...E.find(x=>x.id===d.e)};pPan();$('#ft').focus()}
+  else if(d.x){const v=E.find(x=>x.id===d.x);if(!v||!puedeCon(v))return;eliminar('eventos',v,'el evento "'+v.titulo+'"')}
   else if(d.fc){form.color=d.fc;pPan()}
   else if(d.no!=null){form=null;pPan()}
   else if(d.ok!=null){
     if(!form.titulo.trim())return alert('Escribe un t\u00edtulo.');
     const v={titulo:form.titulo.trim(),hora:form.hora||'',color:form.color,notas:form.notas||'',fecha:sel};
-    form.id?guardar('eventos',form.id,v):crear('eventos',v);form=null;pPan();
+    form.id?guardar('eventos',form.id,v):crear('eventos',esUsuario()?{...v,privado:true,duenoId:yo()}:v);   // lo que crea un «Usuario» es solo suyo
+    form=null;pPan();
   }
-  else if(d.sw)guardar('dias',idDia(sel),{color:d.sw,fecha:sel});
-  else if(d.hq!=null)eliminar('dias',diaDe(D,sel),'el resaltado');
-  else if(d.rep){sessionStorage.setItem('repAbrir',d.rep);location.hash='repertorio'}
-  else if(d.rd!=null)ventanaRepertorio(null);
-  else if(d.erp)ventanaRepertorio(E.find(x=>x.id===d.erp));
-  else if(d.erq){const v=E.find(x=>x.id===d.erq);if(v)guardar('eventos',v.id,{repertorioId:''})}
+  else if(d.sw){if(puedeEditar())guardar('dias',idDia(sel),{color:d.sw,fecha:sel})}
+  else if(d.hq!=null){if(puedeEditar())eliminar('dias',diaDe(D,sel),'el resaltado')}
+  else if(d.rep){const r=R.find(x=>x.id===d.rep);
+    if(esUsuario()&&r&&!esMio(r)){window.open(enlaceVer(r.id),'_blank','noopener');return}   // lo de la misión: solo ver (ventana Compartir)
+    sessionStorage.setItem('repAbrir',d.rep);location.hash='repertorio'}
+  else if(d.rd!=null){if(crea)ventanaRepertorio(null)}
+  else if(d.erp){const v=E.find(x=>x.id===d.erp);if(v&&puedeCon(v))ventanaRepertorio(v)}
+  else if(d.erq){const v=E.find(x=>x.id===d.erq);if(v&&puedeCon(v))guardar('eventos',v.id,{repertorioId:''})}
 }
 function tecla(e){
   const t=e.target;if(!form)return;
