@@ -21,7 +21,7 @@
 //   5. EVENTOS ........... clics, teclas y zoom con dos dedos
 //   6. DESPLAZAMIENTO AUTOMÁTICO ... botón «Auto», panel de velocidad y la hoja que baja sola
 // =====================================================================
-import {$,esc,escucharDoc,vistas} from "./base.js";
+import {$,esc,escucharDoc,vistas,alCambiarAuth} from "./base.js";
 import {MOM,fechaLarga,cancion,textoHtml,textosDespues,esPeticiones} from "./hoja.js";
 import {MAY,MEN,usaSostenidos,tokensAcorde,transponerChars,raizTono,esMenor,nombreTono,ix} from "./musica.js";
 import {svgI as svg} from "./formato.js";
@@ -101,6 +101,10 @@ document.head.append(st);
 // Por eso aquí se lee directamente el día de cada escala elegida y las personas de ese equipo.
 let R=null,repCargado=false,C={},A={},ED={},PD={},el=null,id=null,dejarRep=null;   // ED: días de Escalas · PD: personas
 const suscC=new Map(),suscA=new Map(),suscE=new Map(),suscP=new Map();   // id de documento -> función para dejar de escucharlo
+// PRIVACIDAD: los nombres e integrantes del equipo solo se piden y se muestran a quien tiene sesión iniciada
+// en este navegador (cualquier cuenta); quien abre el enlace sin sesión no debe ver nombres de personas.
+let conSesion=false;
+alCambiarAuth(user=>{const antes=conSesion;conSesion=!!user;if(antes!==conSesion){sincronizaPersonas();pintar()}});
 // Lo que cambia cada persona en su pantalla. Se pierde al recargar (a propósito).
 const local={acordes:null,tonos:{},abierto:null,zoom:1,manual:false};
 let barraOculta=false;
@@ -147,6 +151,7 @@ const ordenarPers=ids=>ids.map(i=>PD[i]).filter(Boolean).sort((a,b)=>{
 function equipoDe(sel){const x=equipoCrudo(sel);return x?{dia:x.d.nombre,equipo:x.q.nombre,miembros:ordenarPers(x.q.miembros||[])}:null}
 const textoEquipo=sel=>{const e=equipoDe(sel);return e?e.dia+' · '+e.equipo:''};
 function htmlMiembros(sel){
+  if(!conSesion)return '<p class="vac" style="margin:0">Inicia sesión para ver los integrantes de este equipo.</p>';   // PRIVACIDAD: sin sesión, nada de nombres
   const e=equipoDe(sel);
   if(!e)return '<p class="vac" style="margin:0">La escala elegida ya no existe en Escalas.</p>';
   return e.miembros.length?`<ul class="miembros">${e.miembros.map(p=>`<li><span>${esc(p.nombre)}</span><small>${esc(p.ocupacion||'')}</small></li>`).join('')}</ul>`:'<p class="vac" style="margin:0">Este equipo aún no tiene personas.</p>';
@@ -160,7 +165,8 @@ stE.textContent=`.miembros{list-style:none;margin:0;padding:0;display:grid;gap:4
 document.head.append(stE);
 // Se escuchan solo los días de las escalas elegidas y, de ahí, solo las personas de esos equipos
 function sincronizaEscalas(){sincroniza(ED,suscE,[...new Set(seleccionesDe(R).map(s=>s.dia))],'escalas',sincronizaPersonas)}
-function sincronizaPersonas(){sincroniza(PD,suscP,[...new Set(seleccionesDe(R).flatMap(s=>{const x=equipoCrudo(s);return x?(x.q.miembros||[]):[]}))],'personas',()=>{})}
+// PRIVACIDAD: sin sesión no se pide «personas» (ni falta hace: htmlMiembros no muestra nombres a quien no la tiene)
+function sincronizaPersonas(){sincroniza(PD,suscP,conSesion?[...new Set(seleccionesDe(R).flatMap(s=>{const x=equipoCrudo(s);return x?(x.q.miembros||[]):[]}))]:[],'personas',()=>{})}
 
 vistas.ver=(e,rid)=>{
   if(id!==rid){

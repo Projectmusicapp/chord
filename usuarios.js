@@ -342,7 +342,7 @@ function ventanaTema(){
   };
 }
 
-let alEscape=null;
+let alEscape=null,alCerrarHash=null;
 export function montarMenuUsuario(salir){
   const actor=sesion();
   const header=document.querySelector('header');
@@ -350,6 +350,7 @@ export function montarMenuUsuario(salir){
   aplicarTema(actor.tema);                         // TEMA: el de la cuenta (o el de siempre si nunca eligió)
   const viejo=document.getElementById('pcfg');if(viejo)viejo.remove();
   if(alEscape)document.removeEventListener('keydown',alEscape);
+  if(alCerrarHash)removeEventListener('hashchange',alCerrarHash);
   const nombre=esc(actor.nombre||actor.correo);
   const cont=document.createElement('div');
   cont.className='menu-usuario';
@@ -385,7 +386,8 @@ export function montarMenuUsuario(salir){
   };
   alEscape=e=>{if(e.key==='Escape')cerrar(true)};
   document.addEventListener('keydown',alEscape);
-  addEventListener('hashchange',()=>cerrar(false));
+  alCerrarHash=()=>cerrar(false);
+  addEventListener('hashchange',alCerrarHash);
   document.body.append(capa);
   header.append(cont);
   montarEspacios(header,cont);
