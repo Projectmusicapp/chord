@@ -3,6 +3,7 @@ import {aplicarTema,establecerSesion,alCambiarAuth,iniciarSesionAuth,cerrarSesio
 import {montarMenuUsuario,cargado,sinCuentas,misionesDisponibles,crearPrimerAdmin,autorregistrar} from "./usuarios.js";
 import {selectorBandera,activarSelectores} from "./misiones.js";
 import {svgI as svg} from "./formato.js";
+import {montarInstalar} from "./instalar.js";
 
 const NOTA='<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>';
 // Recarga la página después de salir: así no queda nada de la sesión anterior pegado en
@@ -47,9 +48,11 @@ function mostrarLogin() {
     <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
     <p class="error" role="alert" hidden></p>
     <button type="submit">Entrar</button>
-    <p class="ayuda" style="margin-top:14px">¿No tienes cuenta? <button type="button" class="lnk" id="irRegistro">Crear cuenta</button></p>`);
+    <p class="ayuda" style="margin-top:14px">¿No tienes cuenta? <button type="button" class="lnk" id="irRegistro">Crear cuenta</button></p>
+    <div id="instalarApp"></div>`);
   const f = app.querySelector('form');
   f.correo.focus();
+  montarInstalar(app.querySelector('#instalarApp'));
   const err = t => { const p = f.querySelector('.error'); p.textContent = t || 'Correo o contraseña incorrectos. Revisa los datos e inténtalo otra vez.'; p.hidden = false };
   f.onsubmit = async e => {
     e.preventDefault();
