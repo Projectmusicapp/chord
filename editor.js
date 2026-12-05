@@ -100,7 +100,22 @@ html:has(#editor.ed),html:has(#editor.ed) body{overflow:hidden}
 .et .lista label:hover{background:var(--suave)}
 .et .lista label:has(input:checked){background:var(--azul);color:#fff}
 .et:has(.lista:not([hidden])) #eta{background:var(--azul);color:#fff}
-.et .lista{min-width:240px;position:absolute;top:100%;left:0;background:var(--blanco);box-shadow:0 2px 10px #0003;border-radius:10px;padding:6px;z-index:5;max-height:260px;overflow:auto;white-space:nowrap}.et .lista label{display:block;padding:3px 6px}.et .lista .eg{font:700 11px sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gris);padding:8px 6px 2px}.et .lista .eg:first-child{padding-top:2px}.et .box input{text-overflow:ellipsis}.et .box input::placeholder{text-overflow:ellipsis}`;
+.et .lista{min-width:240px;position:absolute;top:100%;left:0;background:var(--blanco);box-shadow:0 2px 10px #0003;border-radius:10px;padding:6px;z-index:5;max-height:260px;overflow:auto;white-space:nowrap}.et .lista label{display:block;padding:3px 6px}.et .lista .eg{font:700 11px sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gris);padding:8px 6px 2px}.et .lista .eg:first-child{padding-top:2px}.et .box input{text-overflow:ellipsis}.et .box input::placeholder{text-overflow:ellipsis}
+/* ENLACES de la canci\u00f3n: iconos de cada sitio en la fila de arriba (se ven para todos) y un bot\u00f3n para a\u00f1adir/quitar (solo quien edita) */
+.lks{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.lks:empty{display:none}
+.lk{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--linea-2);background:var(--blanco);border-radius:10px;text-decoration:none;transition:box-shadow .15s,transform .15s}
+.lk:hover{box-shadow:var(--sombra-2);transform:translateY(-1px)}.lk:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+.lgo{display:inline-grid;place-items:center;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px #0000001f}.lgo svg{display:block}
+.tb .enlb{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px}
+.pp.enlbox{width:340px;max-width:calc(100vw - 16px)}
+.enls{display:grid;gap:4px;margin-bottom:10px}
+.enf{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 6px;border-radius:8px;background:var(--suave)}
+.enf a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);text-decoration:none;font-size:13px}.enf a b{font-weight:700}.enf a small{color:var(--gris);font-weight:500;margin-left:4px}
+.pp .enf button{height:28px;min-width:28px;padding:0;background:transparent;color:var(--gris);box-shadow:none;font-size:19px;line-height:1}.pp .enf button:hover{background:var(--capa);color:var(--rojo)}
+.enin{display:flex;gap:6px}.enin input{flex:1;min-width:0;height:34px;padding:3px 8px;border-radius:var(--r-s)}.pp .enin button{height:34px}
+.enerr{color:var(--rojo);font-size:12px;font-weight:600;margin:6px 0 0}
+#editor.plegada .tb .top>.lks{display:none!important}
+`;
 document.head.append(st);
 
 // ---------- HERRAMIENTAS DE TEXTO (no dependen del editor abierto) ----------
@@ -140,13 +155,47 @@ const recorta=ls=>{const o=[...ls];while(o.length>1&&!o[o.length-1].r.length)o.p
 const tieneAc=ls=>(ls||[]).some(l=>l.r.some(r=>r.k));   // ¿la hoja tiene al menos una letra marcada como acorde (botón «Ac»)? Lo usa «Novedades» de Inicio
 
 // ---------- LA FUNCIÓN PRINCIPAL ----------
+// =====================================================================
+//  ENLACES de la canci\u00f3n (YouTube, Spotify, Drive, Instagram... o cualquier otro)
+//  Se guardan en la canci\u00f3n como una lista de textos: ed.enlaces = ['https://...', ...]
+//    normalizaUrl(texto) ... devuelve el enlace listo (a\u00f1ade https:// si falta) o null si no sirve
+//    sitioDe(url) .......... nombre, color y dibujo del icono seg\u00fan el sitio
+//    insignia(sitio, px) ... el icono redondo
+//  Solo se aceptan enlaces http/https (nada de javascript: ni similares).
+// =====================================================================
+const MAX_ENL=10;
+const ICONO_ENL='<path d="M10 13a5 5 0 007.1 0l3-3a5 5 0 00-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 00-7.1 0l-3 3A5 5 0 0011 21.1l1.7-1.7"/>';
+const SITIOS=[
+  {n:'YouTube',re:/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/,bg:'#ff0000',g:'<path d="M9.5 7.8v8.4l7-4.2z" fill="#fff"/>'},
+  {n:'Spotify',re:/(^|\.)(spotify\.com|spotify\.link|spoti\.fi)$/,bg:'#1db954',g:'<path d="M6 9.4c4.1-1.2 8.7-.9 12.2 1.2M6.9 12.9c3.4-.9 6.9-.6 9.8 1.1M7.7 16.2c2.6-.6 5.2-.4 7.5.9" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>'},
+  {n:'Drive',re:/^(drive|docs)\.google\.com$/,bg:'#fff',g:'<path d="M8.6 3.5h6.8l6 10.4h-6.8z" fill="#fbbc04"/><path d="M8.6 3.5l-6 10.4 3.4 5.9 6-10.4z" fill="#0f9d58"/><path d="M6 19.8h12.8l3.4-5.9H9.4z" fill="#4285f4"/>'},
+  {n:'Instagram',re:/(^|\.)(instagram\.com|instagr\.am)$/,bg:'linear-gradient(45deg,#f9ce34,#ee2a7b 55%,#6228d7)',g:'<rect x="5.2" y="5.2" width="13.6" height="13.6" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1" fill="#fff"/>'},
+  {n:'Facebook',re:/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/,bg:'#1877f2',g:'<path d="M13.5 20v-6.5h2.2l.4-2.7h-2.6V9.1c0-.8.3-1.3 1.4-1.3h1.3V5.4c-.2 0-1-.1-1.9-.1-2 0-3.3 1.2-3.3 3.4v2.1H8.8v2.7H11V20z" fill="#fff"/>'}
+];
+const normalizaUrl=t=>{
+  let u=String(t==null?'':t).trim();
+  if(!u||u.length>600||/\s/.test(u))return null;
+  if(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(u)&&!/^https?:\/\//i.test(u))return null;   // javascript:, data:, mailto:... no se aceptan
+  u=u.replace(/^\/\//,'');
+  if(!/^https?:\/\//i.test(u))u='https://'+u;                                         // sin https:// se lo ponemos
+  try{const x=new URL(u);if(!/^https?:$/.test(x.protocol)||!/\./.test(x.hostname)||x.username||x.password)return null;return x.href}catch(e){return null}
+};
+const sitioDe=url=>{
+  let host='';try{host=new URL(url).hostname.replace(/^www\./,'')}catch(e){}
+  const corto=String(url).replace(/^https?:\/\/(www\.)?/i,'').replace(/\/$/,'');
+  const k=SITIOS.find(x=>x.re.test(host));
+  return k?{n:k.n,bg:k.bg,g:k.g,corto}:{n:host||'Enlace',bg:'#6b7280',g:'<path d="M10 13a4 4 0 005.7 0l2.4-2.4a4 4 0 00-5.7-5.7L11.3 6M14 11a4 4 0 00-5.7 0l-2.4 2.4a4 4 0 005.7 5.7l1.1-1.1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',corto};
+};
+const insignia=(sitio,px)=>`<span class="lgo" style="width:${px}px;height:${px}px;background:${sitio.bg}"><svg viewBox="0 0 24 24" width="${Math.round(px*.72)}" height="${Math.round(px*.72)}" aria-hidden="true">${sitio.g}</svg></span>`;
+
 export function abrir(s,alCerrar,opc={}){
   if(ed)forzarCierre();
   const soloLectura=!!opc.soloLectura;                       // true = nadie guarda nada desde esta ventana
   const A=E.albumes.filter(puedeEditarAlbum);   // álbumes donde se puede mover esta canción (el suyo ya está permitido)
   if(!soloLectura)asegurarTiempos();            // TIEMPOS: las etiquetas se leen siempre de E.etiquetas (así aparecen las recién creadas)
-  ed={titulo:'',tono:'',tonoAct:'',etiquetas:[],acordes:{},ac:null,cc:{},intro:'',interludios:[],final:null,fuente:'',fuenteA:'',lh:0,...structuredClone(s)};
+  ed={titulo:'',tono:'',tonoAct:'',etiquetas:[],acordes:{},ac:null,cc:{},intro:'',interludios:[],final:null,fuente:'',fuenteA:'',lh:0,enlaces:[],...structuredClone(s)};
   if(!ed.tonoAct)ed.tonoAct=ed.tono;
+  ed.enlaces=(Array.isArray(ed.enlaces)?ed.enlaces:[]).map(normalizaUrl).filter(Boolean);   // solo enlaces válidos
   ed.albumId=ed.albumId||A[0]?.id;
   ed.lineas=structuredClone(s.lineas||(s.letra||'').split('\n').map(t=>({r:t?[{t}]:[]}))).map(l=>armar(l,aChars(l)));
   if(!ed.ac){ed.ac={};for(const l in ed.acordes){let f='';[...ed.acordes[l]].sort((a,b)=>a.i-b.i).forEach(a=>{f=f.padEnd(a.i,' ')+(f.length>a.i?' ':'')+a.c});ed.ac[l]=f}}
@@ -199,7 +248,7 @@ export function abrir(s,alCerrar,opc={}){
   const aplicaH=x=>{const o=JSON.parse(x);ed.lineas=o.l;ed.lineasA=o.a;ed.tonoAct=o.t;pend=null;pinta()};
   const deshacer=()=>{punto();if(!hist.length)return;fut.push(base);base=hist.pop();aplicaH(base)};
   const rehacer=()=>{punto();if(!fut.length)return;hist.push(base);base=fut.pop();aplicaH(base)};
-  const snapFull=()=>JSON.stringify({t:ed.titulo,a:ed.albumId,e:[...ed.etiquetas].sort(),l:ed.lineas,la:ed.lineasA,to:ed.tono,ta:ed.tonoAct,fu:ed.fuente,fa:ed.fuenteA,lh:ed.lh});
+  const snapFull=()=>JSON.stringify({t:ed.titulo,a:ed.albumId,e:[...ed.etiquetas].sort(),l:ed.lineas,la:ed.lineasA,to:ed.tono,ta:ed.tonoAct,fu:ed.fuente,fa:ed.fuenteA,lh:ed.lh,en:ed.enlaces});
 
   // ================= 3. TONALIDAD =================
   // Solo mayores o solo menores, según el tono original. Transpone los acordes marcados con el botón «Ac».
@@ -232,6 +281,30 @@ export function abrir(s,alCerrar,opc={}){
     const T0=tb.getBoundingClientRect(),B=b.getBoundingClientRect();
     p.style.top=(B.bottom-T0.top)+'px';
     p.style.left=Math.max(4,Math.min(B.left-T0.left,T0.width-p.offsetWidth-4))+'px';
+  };
+
+  // ================= ENLACES (iconos de la fila de arriba + ventanita para a\u00f1adir/quitar) =================
+  let enErr='';                                              // mensaje de error de la ventanita (vac\u00edo = ninguno)
+  const chipsEnl=()=>ed.enlaces.map(u=>{const k=sitioDe(u);return `<a class="lk" href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(k.n+': '+k.corto)}" aria-label="Abrir ${esc(k.n)} (se abre en una ventana nueva)">${insignia(k,26)}</a>`}).join('');
+  const htmlEnlPop=(txt='')=>{
+    const filas=ed.enlaces.map((u,i)=>{const k=sitioDe(u);return `<div class="enf">${insignia(k,22)}<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="${esc(u)}"><b>${esc(k.n)}</b><small>${esc(k.corto.length>34?k.corto.slice(0,33)+'\u2026':k.corto)}</small></a><button type="button" class="sec" data-enx="${i}" aria-label="Quitar enlace de ${esc(k.n)}" title="Quitar">&times;</button></div>`}).join('');
+    return `<div class="tinfo">Enlaces de la canci\u00f3n</div>${filas?`<div class="enls">${filas}</div>`:'<div class="tinfo" style="font-weight:500">A\u00fan no hay enlaces.</div>'}<div class="enin"><input id="enu" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega un enlace (YouTube, Spotify, Drive\u2026)" aria-label="Pegar un enlace" value="${esc(txt)}"><button type="button" id="ena">A\u00f1adir</button></div>${enErr?`<p class="enerr" role="alert">${esc(enErr)}</p>`:''}`;
+  };
+  const refEnl=(txt='')=>{                                   // vuelve a dibujar solo los iconos y la ventanita (no toca la hoja)
+    const l=ov.querySelector('.lks');if(l)l.innerHTML=chipsEnl();
+    const p=ov.querySelector('.enlbox');if(p)p.innerHTML=htmlEnlPop(txt);
+    if(popAb==='enl')colocaPop('enl');
+  };
+  const agregaEnlace=()=>{
+    if(soloLectura)return;
+    const i=$('#enu',ov);if(!i)return;
+    const v=i.value.trim();if(!v)return;
+    const u=normalizaUrl(v);
+    if(!u){enErr='Ese enlace no parece v\u00e1lido. Revisa que est\u00e9 completo.';return refEnl(v)}
+    if(ed.enlaces.includes(u)){enErr='Ese enlace ya est\u00e1 a\u00f1adido.';return refEnl(v)}
+    if(ed.enlaces.length>=MAX_ENL){enErr='M\u00e1ximo '+MAX_ENL+' enlaces por canci\u00f3n.';return refEnl(v)}
+    ed.enlaces.push(u);enErr='';refEnl('');
+    const n=$('#enu',ov);if(n)n.focus();
   };
 
   // ================= 4. LEER Y PEGAR =================
@@ -685,6 +758,7 @@ export function abrir(s,alCerrar,opc={}){
     ov.innerHTML=`<div class="tb"><div class="barra top"><input id="ti" placeholder="T\u00edtulo de la canci\u00f3n" aria-label="T\u00edtulo de la canci\u00f3n" value="${esc(ed.titulo)}" ${soloLectura?'readonly':''}><select id="al" ${soloLectura?'style="display:none"':''} aria-label="\u00c1lbum" title="\u00c1lbum">${A.map(a=>`<option value="${a.id}" ${a.id===ed.albumId?'selected':''}>${esc(a.nombre)}</option>`).join('')}</select>
         <div class="et" ${soloLectura?'style="display:none"':''}><div class="box"><input id="eq" value="${esc(eq)}" placeholder="${esc(resumen())}" autocomplete="off" aria-label="Buscar etiqueta"></div><button class="sec" id="eta" aria-label="Ver etiquetas">${svgI('<path d="M6 9l6 6 6-6"/>',14)}</button><div class="lista" ${verEt?'':'hidden'}>${listaEt()}</div></div>
         <span class="dd" ${soloLectura&&!ed.tono?'style="display:none"':''}><button class="sec" id="tonb" data-pop="ton" ${modo==='letra'?'disabled title="La tonalidad se cambia en la pesta\u00f1a Acordes"':''}>Tonalidad${act?' \u00b7 <b>'+esc(act)+'</b>':''}</button>${pp('ton','','tonbox')}</span>
+        <span class="lks">${chipsEnl()}</span>${soloLectura?'':`<span class="dd"><button class="sec enlb" id="enb" data-pop="enl" title="A\u00f1adir o quitar enlaces (YouTube, Spotify, Drive, Instagram\u2026)" aria-label="Enlaces de la canci\u00f3n">${svgI(ICONO_ENL,16)} Enlace</button>${pp('enl',htmlEnlPop(''),'enlbox')}</span>`}
         <span class="acc"><button class="sec" id="no">${soloLectura?'Cerrar':'Cancelar'}</button>${soloLectura?'':'<button id="ok">Guardar canci\u00f3n</button>'}</span></div>
       <div class="rib" ${plegada?'hidden':''} ${soloLectura?'style="display:none"':''}>
         <div class="gr" data-g="Texto"><select id="ff" title="Tipo de letra">${optsFuente()}</select><span class="dd szb"><input type="text" id="sz" inputmode="decimal" autocomplete="off" placeholder="16" title="Tama\u00f1o del texto donde est\u00e1 el cursor o la selecci\u00f3n"><button class="sec fb" data-pop="sz" title="Lista de tama\u00f1os" aria-label="Lista de tama\u00f1os">${svgI('<path d="M6 9l6 6 6-6"/>',12)}</button></span>${pp('sz',`<div class="menuAa">${TAMS.map(n=>`<button class="fb" data-f="s:${n}">${n}</button>`).join('')}</div>`,'tamb')}${fb('s-','A\u2212','Reducir tama\u00f1o (Ctrl+Mays+&lt;)')}${fb('s+','A+','Aumentar tama\u00f1o (Ctrl+Mays+&gt;)')}
@@ -769,6 +843,7 @@ export function abrir(s,alCerrar,opc={}){
     else if(ctl&&enHoja&&e.shiftKey&&(e.key==='<'||e.key===',')){e.preventDefault();fmt('s-')}
     else if(e.key==='Enter'&&e.shiftKey&&e.target.id==='le'){e.preventDefault();document.execCommand('insertParagraph')}   // Mays+Enter = Enter: una línea nueva de verdad
     else if(e.key==='Tab'&&e.target.id==='le'){e.preventDefault();document.execCommand('insertText',false,'    ')}
+    else if(e.key==='Enter'&&e.target.id==='enu'){e.preventDefault();agregaEnlace()}
     else if(e.key==='Enter'&&e.target.id==='eq'){e.preventDefault();const f=filtra()[0];if(f){alterna(f.id,!ed.etiquetas.includes(f.id));eq='';e.target.value='';refEt()}}};
   ov.addEventListener('paste',e=>{
     if(soloLectura||!e.target.closest('#le'))return;e.preventDefault();
@@ -786,7 +861,7 @@ export function abrir(s,alCerrar,opc={}){
     if(pb){popAb=popAb===pb.dataset.pop?null:pb.dataset.pop;ov.querySelectorAll('.pp').forEach(x=>x.hidden=x.dataset.pp!==popAb);if(popAb==='ton')refTono();if(popAb==='sz')marcaTam();if(popAb)colocaPop(popAb);return}
     if(!tg.closest('.pp'))cierraPop();
     if(verEt){verEt=false;ov.querySelector('.lista').hidden=true;eq='';const i=$('#eq',ov);if(i)i.value='';refEt()}
-    const t=tg.closest('[id],[data-f],[data-bus],[data-tt],[data-tv],[data-tf],[data-tr],[data-tk],[data-plegar]')||tg,d=t.dataset;leer();
+    const t=tg.closest('[id],[data-f],[data-bus],[data-tt],[data-tv],[data-tf],[data-tr],[data-tk],[data-plegar],[data-enx]')||tg,d=t.dataset;leer();
     if(t.id==='ok'){
       if(soloLectura)return;
       if(!ed.titulo.trim())return alert('Escribe un t\u00edtulo.');
@@ -802,6 +877,8 @@ export function abrir(s,alCerrar,opc={}){
       }
       const {id,acordes,...x}=ed;id?guardar('canciones',id,x,false):crear('canciones',x);cerrar();return}
     if(t.id==='no'){if(!soloLectura&&snapFull()!==inicial&&!confirm('\u00bfDescartar los cambios?'))return;return cerrar()}
+    if(t.id==='ena'){agregaEnlace();return}
+    if(d.enx!=null){if(soloLectura)return;ed.enlaces.splice(+d.enx,1);enErr='';refEnl('');return}
     if(d.tt!=null){cambiaTono(+d.tt);return}
     if(d.tv!=null){
       if(ed.tono){
