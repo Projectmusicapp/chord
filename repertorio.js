@@ -77,9 +77,15 @@ let pestana='misa';try{const p=localStorage.getItem('pestanaRep');if(p==='evento
 let RL=[],ML=null,momento='',ov={};      // RL: todos los repertorios (incluye «Mi lista»); ML: id de la lista abierta; ov: canciones recién cambiadas, mientras llega la copia de Firebase
 const yo=()=>{const s=sesion();return s?s.id:null};
 const esDeUsuario=()=>nivelActivo()==='usuario';
-// ¿este repertorio se ve en las pestañas Misas y Eventos? Las «Mi lista» no. Una cuenta «Usuario» solo ve los que creó ella
-// (privado:true + duenoId); los demás niveles ven los compartidos de la misión y los suyos.
-const visibleRep=r=>!r.miLista&&(esDeUsuario()?r.duenoId===yo():(!r.privado||r.duenoId===yo()));
+const esMio=r=>!!r.duenoId&&r.duenoId===yo();
+// ¿este repertorio se ve en las pestañas Misas y Eventos? Las «Mi lista» no. Todos ven los compartidos de la misión
+// y los que crearon ellos mismos (privado:true + duenoId, que es lo que guarda una cuenta «Usuario»).
+const visibleRep=r=>!r.miLista&&(!r.privado||esMio(r));
+// soloVer: una cuenta «Usuario» solo MIRA lo que no creó ella (se abre en la ventana Compartir, sin editar ni eliminar).
+const soloVer=r=>esDeUsuario()&&!esMio(r);
+// puedeOcultar: la cuenta Misión y su Editor pueden ocultar un repertorio de la misión a los Usuarios de esa misión (campo «oculto»; el filtro está en estado.js).
+const puedeOcultar=()=>{const n=nivelActivo();return n==='mision'||n==='editor-mision'};
+const enlaceVer=id=>location.origin+location.pathname+'#ver/'+id;
 const alb=c=>A.find(a=>a.id===c.albumId)?.nombre||'';
 const titAlb=c=>`<span>${esc(c.titulo)}</span>`+(alb(c)?`<small>${esc(alb(c))}</small>`:'');
 const ref=()=>{if(!el)return;if(ML)pintarML();else if(rep)pder();else lista()};
@@ -124,9 +130,9 @@ vistas.repertorio=e=>{
   el=e;rep=null;ML=null;el.onclick=clic;el.oninput=entra;el.onchange=entra;el.onkeydown=teclaTx;el.onpaste=pegaTx;el.onmousedown=e=>{if(e.target.closest('.fbx'))e.preventDefault()};   // los botones de formato no le quitan la selección al texto
   const a=sessionStorage.getItem('repAbrir'),f=sessionStorage.getItem('repFecha'),n=sessionStorage.getItem('repNuevo');
   sessionStorage.removeItem('repAbrir');sessionStorage.removeItem('repFecha');sessionStorage.removeItem('repNuevo');
-  if(a&&R.find(x=>x.id===a))abrir(a);
+  if(a&&R.find(x=>x.id===a)){abrir(a);if(!rep)lista()}
   else if(n){try{const v=JSON.parse(n);nuevo(v.fecha,v.tipo,v.nombre,v.evento)}catch(err){lista()}}   // creado desde el Calendario
-  else if(f)nuevo(f,pestana);else lista();
+  else if(f)nuevo(f,pestana);else{if(esDeUsuario())pestana='milista';lista()}   // el Usuario siempre entra en «Mi lista» (va primero)
 };
 addEventListener('hashchange',()=>{if(location.hash!=='#repertorio'){cerrarEq();flush();el=null;rep=null;ML=null}});
 addEventListener('reinicio',e=>{if(e.detail==='repertorio'&&el){flush();rep=null;ML=null;lista()}});
@@ -137,7 +143,7 @@ function lista(){
   const cuantas=r=>{const n=r.tipo==='evento'?(r.secciones||[]).reduce((a,x)=>a+(x.canciones||[]).length,0):Object.values(r.misa||{}).filter(Boolean).length;return n?n+(n>1?' canciones':' canci\u00f3n'):'Sin canciones'};
   const nueva=pestana==='evento'?'Nuevo repertorio de evento':pestana==='milista'?'Nueva lista':'Nuevo repertorio de misa';
   const pes=(k,t)=>`<button data-pest="${k}" class="${pestana===k?'on':''}" aria-pressed="${pestana===k}">${t}</button>`;
-  const cab=`<div class="ch2"><h1>Repertorios</h1><div class="rtabs"><div class="seg" role="group" aria-label="Tipo de repertorio">${pes('misa','Misas')}${pes('milista','Mi lista')}${pes('evento','Eventos')}</div><button data-nuevo aria-label="${nueva}" title="${nueva}">${ic('pls',18)}</button></div></div>`;
+  const cab=`<div class="ch2"><h1>Repertorios</h1><div class="rtabs"><div class="seg" role="group" aria-label="Tipo de repertorio">${(esDeUsuario()?[['milista','Mi lista'],['misa','Misas'],['evento','Eventos']]:[['misa','Misas'],['milista','Mi lista'],['evento','Eventos']]).map(([k,t])=>pes(k,t)).join('')}</div><button data-nuevo aria-label="${nueva}" title="${nueva}">${ic('pls',18)}</button></div></div>`;
   if(pestana==='milista'){                                       // las listas propias de quien esta usando la app
     const ls=mias().sort((a,b)=>(b.creadoEn||0)-(a.creadoEn||0));
     el.innerHTML=cab+(ls.length
@@ -146,7 +152,7 @@ function lista(){
     return;
   }
   el.innerHTML=cab+`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">`
-    +R.filter(r=>(r.tipo==='evento'?'evento':'misa')===pestana).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).map(r=>`<div class="card rcard" data-open="${r.id}" role="button" tabindex="0"><div class="cf" aria-hidden="true">${cuadro(r.fecha)}</div><div class="ri"><b>${esc(r.nombre||'Sin nombre')}</b><small>${cuantas(r)}</small><span class="tipo">${r.tipo==='evento'?'Evento':'Misa'}</span></div><button class="ic rj" data-del="${r.id}" aria-label="Eliminar \u00ab${esc(r.nombre||'Sin nombre')}\u00bb" title="Eliminar">${ic('trs',16)}</button></div>`).join('')
+    +R.filter(r=>(r.tipo==='evento'?'evento':'misa')===pestana).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).map(r=>`<div class="card rcard" data-open="${r.id}" role="button" tabindex="0"><div class="cf" aria-hidden="true">${cuadro(r.fecha)}</div><div class="ri"><b>${esc(r.nombre||'Sin nombre')}</b><small>${cuantas(r)}${r.oculto?' \u00b7 Oculto a los usuarios':''}</small><span class="tipo">${r.tipo==='evento'?'Evento':'Misa'}</span></div>${soloVer(r)?'':`<button class="ic rj" data-del="${r.id}" aria-label="Eliminar \u00ab${esc(r.nombre||'Sin nombre')}\u00bb" title="Eliminar">${ic('trs',16)}</button>`}</div>`).join('')
     +'</div>'+(R.some(r=>(r.tipo==='evento'?'evento':'misa')===pestana)?'':`<p class="vacio">A\u00fan no hay repertorios de ${pestana==='evento'?'eventos':'misas'}. Pulsa \u00ab+\u00bb para crear el primero.</p>`);
 }
 // nuevo(fecha, tipo, nombre, evento): crea un repertorio. El tipo (misa o evento) queda fijo.
@@ -158,7 +164,9 @@ async function nuevo(f,tipo,nombre,evento){
   if(evento)guardar('eventos',evento,{repertorioId:r.id});
   pestana=d.tipo;rep={id:r.id,...d};editor();
 }
-function abrir(id){const o=R.find(x=>x.id===id);if(!o)return;rep=structuredClone(o);pestana=rep.tipo==='evento'?'evento':'misa';rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
+function abrir(id){const o=R.find(x=>x.id===id);if(!o)return;
+  if(soloVer(o)){window.open(enlaceVer(id),'_blank','noopener');return}   // lo de la misión: solo ver, en la ventana Compartir
+  rep=structuredClone(o);pestana=rep.tipo==='evento'?'evento':'misa';rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
 function editor(){
   el.className='';
   el.innerHTML=`<div class="rcols"><section class="c2" id="izq"></section><section><div class="ch2 noprint"><h2>Vista previa</h2><div class="mb"><button class="ic" data-share aria-label="Compartir" title="Compartir">${ico(SHR,18)}</button><button class="ic" data-copy aria-label="Copiar texto" title="Copiar todo el texto">${ico(CPY,18)}</button><button class="ic" data-print aria-label="Descargar PDF" title="Descargar PDF">${ico(EXP,18)}</button></div></div><div class="hojap" id="hoja"></div></section></div>`;
@@ -176,7 +184,7 @@ function pizq(){
   i.innerHTML=`<div class="ch2"><button class="sec" data-back>${ic('lft',16)} Repertorios</button><span class="tipochip">${rep.tipo==='evento'?'Evento':'Misa'}</span></div>
     <div class="rhead"><label class="fl2">Nombre del repertorio<input id="rn" value="${esc(rep.nombre||'')}"></label>
     <label class="fl2">Fecha<input type="date" id="rf" value="${esc(rep.fecha||'')}"></label>
-    <label class="chk" style="margin:2px 0"><input type="checkbox" id="ra" ${rep.acordes?'checked':''}> Mostrar acordes</label></div>`
+    <label class="chk" style="margin:2px 0"><input type="checkbox" id="ra" ${rep.acordes?'checked':''}> Mostrar acordes</label>${puedeOcultar()&&!rep.privado?`<label class="chk" style="margin:2px 0"><input type="checkbox" id="ro" ${rep.oculto?'checked':''}> Ocultar a los usuarios de la misi\u00f3n</label>`:''}</div>`
     +(rep.tipo==='evento'?`<div class="azesc" style="grid-template-columns:1fr 1fr;margin-top:8px"><button data-sadd>${ic('pls',16)} A\u00f1adir secci\u00f3n</button><button class="sec" data-xnew>${ic('pls',16)} Texto</button></div>${rep.secciones.map(secs).join('')}`:`<div class="azesc" style="grid-template-columns:1fr 1fr auto"><button class="sec" data-alet>${ico(SHF,16)} Aleatorio</button><button class="sec" data-xnew>${ic('pls',16)} Texto</button><button class="sec besc${textoEquipo(rep.escala)?' elegida':''}" data-mesc title="Elegir escala para toda la misa">${ic('usr',16)}<span>Escala</span></button></div>${textoEquipo(rep.escala)?`<div class="escsec escmisa"><button class="escver" data-escver="m" aria-haspopup="dialog" title="Ver integrantes">${ic('usr',14)}<span>${esc(textoEquipo(rep.escala))}</span></button><button data-mescq aria-label="Quitar escala" title="Quitar escala">${ic('x',13)}</button></div>`:''}<div class="momentos">${MOM.map(fila).join('')}</div>`);
 }
 // ===================== esto se puede Borrar =====================
@@ -293,7 +301,7 @@ function clic(e){
   else if(d.sesc){const s=sec(d.sesc);elegirEscala(s.escala,v=>{s.escala=v;ok()})}                // una escala por sección
   else if(d.sescq){sec(d.sescq).escala=null;ok()}
   else if(d.mescq!=null){rep.escala=null;ok()}
-  else if(d.del){const r=R.find(x=>x.id===d.del);if(r)eliminar('repertorios',r,'el repertorio "'+(r.nombre||'')+'"')}
+  else if(d.del){const r=R.find(x=>x.id===d.del);if(!r||soloVer(r))return;eliminar('repertorios',r,'el repertorio "'+(r.nombre||'')+'"')}
   else if(d.open)abrir(d.open);
   else if(d.back!=null){cerrarEq();flush();rep=null;lista()}
   else if(d.print!=null)imprimir();
@@ -473,6 +481,7 @@ function entra(e){
   if(t.id==='rn'){rep.nombre=t.value;guarda();pder()}
   else if(t.id==='rf'){rep.fecha=t.value;guarda();pder()}
   else if(t.id==='ra'&&e.type==='change'){rep.acordes=t.checked;guarda();pder()}
+  else if(t.id==='ro'&&e.type==='change'){if(!puedeOcultar())return;rep.oculto=t.checked;guarda()}   // ocultar / mostrar a los Usuarios de la misión
   else if(t.dataset.tt!=null){const x=(rep.textos||{})[t.dataset.tt];if(!x)return;x.titulo=t.textContent.replace(/\s+/g,' ');marcaVacio(t,x);guarda()}   // título del texto (vista previa)
   else if(t.dataset.tx!=null){if(e.type!=='input')return;if(!t.innerText.trim()&&t.innerHTML)t.innerHTML='';leerTx(t)}                      // contenido del texto (se redibuja solo si queda vacío)
   else if(e.type==='change'&&t.dataset.fxf!=null){const w=t.closest('.txed'),x=(rep.textos||{})[w.dataset.id];if(!x)return;const v=t.value==='Est\u00e1ndar (Arial)'?'':t.value;x.fuente=v;const b=w.querySelector('[data-tx]');if(b)b.style.fontFamily=fcss(v);guarda()}   // tipo de letra de todo el texto

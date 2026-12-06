@@ -331,7 +331,7 @@ function pintarTemaTab(){
       <h3 class="tm-h">Color de los acordes</h3>
       <div class="tm-grid" role="group" aria-label="Color de los acordes">${ACORDES_TEMA.map(([hex,n])=>pt(`data-acorde="${hex}"`,hex,n,mismo(t.acordes,hex))).join('')}</div>
       <div class="tm-prev" aria-hidden="true"><span class="tm-ac">C          G          Am</span><br>Gloria a Dios en el cielo</div>
-      <p class="tm-nota">Se guarda en tu cuenta y se aplica al instante. En modo oscuro las hojas de canciones también se ven oscuras; al imprimir siempre salen en blanco.</p>`;
+      <p class="tm-nota">${sesion()?'Se guarda en tu cuenta y se aplica al instante.':'Se guarda solo en este dispositivo. Inicia sesión para guardarlo en tu cuenta.'} En modo oscuro las hojas de canciones también se ven oscuras; al imprimir siempre salen en blanco.</p>`;
 }
 function cablearTemaTab(cont){
   cont.onclick=e=>{
@@ -343,6 +343,13 @@ function cablearTemaTab(cont){
     const a=sesion();
     if(a)Promise.resolve().then(()=>guardar('usuarios',a.id,{tema:nuevo})).catch(()=>aviso('No se pudo guardar el tema en tu cuenta.'));
   };
+}
+// Ventana «Tema» para el visitante (menú reducido, sin la pantalla «Configuración» con pestañas): reusa el mismo contenido.
+function ventanaTema(){
+  const o=modal(`<div class="mh"><h2>Tema</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div><div id="tm"></div>`);
+  const z=$('#tm',o);
+  z.innerHTML=pintarTemaTab();cablearTemaTab(z);
+  o.addEventListener('click',e=>{if(e.target.closest('[data-cx]'))o.remove()});
 }
 
 let alEscape=null,alCerrarHash=null;
@@ -391,6 +398,42 @@ export function montarMenuUsuario(salir){
   document.body.append(capa);
   header.append(cont);
   montarEspacios(header,cont);
+}
+
+// ---------- Visitante (sin sesión): el mismo botón «Configuración», pero solo con «Iniciar sesión» y «Tema» ----------
+// iniciarSesion: función que abre la ventana de inicio de sesión (la define login.js).
+// El tema elegido por un visitante se guarda solo en este dispositivo.
+export function montarMenuInvitado(iniciarSesion){
+  const header=document.querySelector('header');
+  if(!header||header.querySelector('.menu-usuario'))return;
+  const ENTRAR='<path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/>';
+  let local=null;try{local=JSON.parse(localStorage.getItem('tema')||'null')}catch(e){}
+  aplicarTema(local,false);                        // el tema de este dispositivo (o el de siempre)
+  const viejo=document.getElementById('pcfg');if(viejo)viejo.remove();
+  if(alEscape)document.removeEventListener('keydown',alEscape);
+  const cont=document.createElement('div');cont.className='menu-usuario';
+  cont.innerHTML=`<button class="btn-usuario" aria-haspopup="dialog" aria-expanded="false" aria-controls="pcfg">${ic('cfg',18)}<span class="nm">Configuración</span> &#9662;</button>`;
+  const capa=document.createElement('div');capa.id='pcfg';capa.className='pcfg-capa';
+  capa.innerHTML=`<div class="pcfg-fondo" data-pc></div>
+    <aside class="pcfg" role="dialog" aria-modal="true" aria-label="Configuración">
+      <div class="pcfg-cab"><h2>Configuración</h2><button class="ic" data-pc aria-label="Cerrar">${ic('x')}</button></div>
+      <nav class="pcfg-ops" aria-label="Configuración"><button data-in>${sv(ENTRAR)} Iniciar sesión</button><button data-tm>${ic('cfg',18)} Tema</button></nav>
+    </aside>`;
+  const boton=cont.querySelector('.btn-usuario');
+  const abrir=()=>{const barra=innerWidth-document.documentElement.clientWidth;capa.classList.add('abierta');boton.setAttribute('aria-expanded','true');document.body.style.overflow='hidden';if(barra>0)document.body.style.paddingRight=barra+'px';capa.querySelector('.pcfg-cab .ic').focus({preventScroll:true})};
+  const cerrar=volver=>{if(!capa.classList.contains('abierta'))return;capa.classList.remove('abierta');boton.setAttribute('aria-expanded','false');document.body.style.overflow='';document.body.style.paddingRight='';if(volver)boton.focus({preventScroll:true})};
+  boton.onclick=()=>capa.classList.contains('abierta')?cerrar(true):abrir();
+  capa.onclick=e=>{
+    const x=e.target.closest('button,[data-pc]');if(!x)return;const d=x.dataset;
+    if(d.pc!=null)cerrar(true);
+    else if(d.in!=null){cerrar(false);iniciarSesion()}
+    else if(d.tm!=null){cerrar(false);ventanaTema()}
+  };
+  alEscape=e=>{if(e.key==='Escape')cerrar(true)};
+  document.addEventListener('keydown',alEscape);
+  addEventListener('hashchange',()=>cerrar(false));
+  document.body.append(capa);
+  header.append(cont);
 }
 
 // ---------- Espacio de trabajo: botón en la cabecera (solo si la cuenta tiene más de un espacio) ----------

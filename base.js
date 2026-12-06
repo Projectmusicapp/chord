@@ -227,7 +227,8 @@ const I={cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M
   pls:'<path d="M12 5v14M5 12h14"/>',img:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>',
   out:'<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',lft:'<path d="M15 18l-6-6 6-6"/>',rgt:'<path d="M9 18l6-6-6-6"/>',x:'<path d="M18 6L6 18M6 6l12 12"/>',
   cfg:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 005 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 005 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 008.4 5a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>',
-  pin:'<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1118 0z"/><circle cx="12" cy="10" r="3"/>'};
+  pin:'<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 1118 0z"/><circle cx="12" cy="10" r="3"/>',
+  lck:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>'};
 export const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
 // modal(html): abre una ventana. Se cierra con Esc, con la X o tocando fuera.
 // Al cerrarse, el foco vuelve al botón que la abrió.
@@ -262,27 +263,41 @@ export const vistas={};
 // no va aquí: se abre como «Configuración» desde el menú de la cuenta, en la cabecera.
 const menuDe=()=>[['calendario','cal','Calendario','Eventos y ensayos'],['repertorio','mus','Repertorio','Misas, eventos y PDF'],['canciones','dsc','Canciones','Letras y acordes'],['escalas','usr','Escalas','Equipos por día']];
 // ===== CHIGO · menú de las cuentas «Usuario» =====
-// Esas cuentas ven «Repertorio» y «Canciones» en la barra (Inicio sigue en el logo).
+// Esas cuentas ven «Calendario», «Repertorio» y «Canciones» en la barra (Inicio sigue en el logo).
 // «Mi lista» ya no es una pantalla aparte: es una pestaña dentro de Repertorio, para todos los niveles.
-// No pueden abrir Calendario ni Escalas aunque escriban la dirección.
-const menuUsuario=[['repertorio','mus','Repertorio','Misas, eventos y tu lista'],['canciones','dsc','Canciones','Letras y acordes']];
+// No pueden abrir Escalas aunque escriban la dirección. En Calendario y Repertorio solo editan lo que crearon ellas.
+const menuUsuario=[['calendario','cal','Calendario','Eventos y ensayos'],['repertorio','mus','Repertorio','Misas, eventos y tu lista'],['canciones','dsc','Canciones','Letras y acordes']];
 const esSoloVer=()=>nivelActivo()==='usuario';
-const BLOQUEADAS_SOLO_VER=['calendario','escalas'];
+const BLOQUEADAS_SOLO_VER=['escalas'];
 // ===== FIN CHIGO =====
 const vista=()=>location.hash.slice(1)||'inicio';
 let vistaAnterior=null,todoCargado=false;
 // login.js avisa cuando ya se cargaron todas las pantallas (antes de eso no se muestra «Esta página no existe»)
 export const appCargada=()=>{todoCargado=true};
+// ===== VISITANTE (sin sesión) =====
+// La app ya no pide iniciar sesión al abrirla: entra directo a Canciones, solo para mirar.
+// Calendario, Repertorio y Escalas se ven con candado y piden iniciar sesión (login.js abre la ventana).
+let invitado=false,alPedirLogin=null;
+export const esInvitado=()=>invitado&&!sesion();
+export const definirPedirLogin=fn=>{alPedirLogin=fn};
+const pedirLogin=destino=>{if(alPedirLogin)alPedirLogin(destino)};
+export function entrarInvitado(){invitado=true;irA()}
 function irA(){
-  const v=vista(),ver=v.startsWith('ver/');            // «ver/ID» = ventana Compartir de un repertorio
+  let v=vista();const ver=v.startsWith('ver/');            // «ver/ID» = ventana Compartir de un repertorio
   if(!listo&&!ver)return;                               // espera el nombre y el logo guardados (así no aparece el nombre por defecto y luego cambia)
-  if(!sesion()&&!ver)return;                            // sin sesión: login.js controla la pantalla, aquí no se toca el menú ni #app
+  if(!sesion()&&!ver&&!invitado)return;                 // sin sesión y sin modo visitante: login.js controla la pantalla, aquí no se toca el menú ni #app
+  const inv=!sesion()&&!ver;                            // VISITANTE: entró sin iniciar sesión (solo ve Canciones)
+  if(inv&&v!=='canciones'){                             // «Inicio» lleva directo a Canciones; las demás pantallas piden iniciar sesión (y al entrar se va a ella)
+    if(v!=='inicio')pedirLogin(v);
+    history.replaceState(null,'','#canciones');v='canciones';
+  }
   if(v==='milista'){try{localStorage.setItem('pestanaRep','milista')}catch(e){}location.hash='repertorio';return}   // enlaces viejos a «Mi lista»: ahora es una pestaña de Repertorio
   if(esSoloVer()&&BLOQUEADAS_SOLO_VER.includes(v)){location.hash='inicio';return}   // Chigo: el usuario (solo ver) no entra a estas pantallas
   document.body.classList.toggle('modo-ver',ver);
   const menu=esSoloVer()?menuUsuario:menuDe();   // Chigo: menú reducido para el usuario (solo ver)
   document.body.classList.toggle('solo-ver',esSoloVer());   // Chigo: marca el <body> para centrar la barra en el celular (CSS en repertorio.js)
-  $('#nav').innerHTML=ver?'':menu.map(([k,i,n])=>`<a href="#${k}" class="${k===v?'on':''}" ${k===v?'aria-current="page"':''}>${ic(i,18)}<span>${n}</span></a>`).join('');
+  $('#nav').innerHTML=ver?'':menu.map(([k,i,n])=>{const bloq=inv&&k!=='canciones';   // el visitante ve todo el menú, pero lo que no es Canciones lleva candado
+    return `<a href="#${k}" class="${k===v?'on':''}${bloq?' bloq':''}" ${k===v?'aria-current="page"':''} ${bloq?`aria-label="${n} (inicia sesión para entrar)" title="Inicia sesión para entrar"`:''}>${ic(i,18)}<span>${n}</span>${bloq?`<span class="cand">${ic('lck',12)}</span>`:''}</a>`}).join('');
   const el=$('#app');el.innerHTML='';el.className='';el.dataset.vista=v;
   el.onclick=el.oninput=el.onchange=el.onkeydown=null;   // quita lo que dejó la pantalla anterior
   const m=menu.find(x=>x[0]===v);document.title=(m?m[2]+' · ':'')+(apariencia().nombre||'Músicapp');
@@ -320,6 +335,7 @@ addEventListener('hashchange',irA);
 // ===== Clic en el botón de la pantalla en la que ya estás: vuelve al inicio de esa pantalla =====
 $('#nav').addEventListener('click',e=>{
   const enlace=e.target.closest('a');
+  if(enlace&&enlace.classList.contains('bloq')){e.preventDefault();pedirLogin(enlace.getAttribute('href').slice(1));return}   // visitante: pantalla con candado
   if(enlace&&enlace.getAttribute('href')==='#'+vista())dispatchEvent(new CustomEvent('reinicio',{detail:vista()}));
 });
 

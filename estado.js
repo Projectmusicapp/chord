@@ -14,7 +14,7 @@
 //  Para enterarte cuando algo cambia:
 //     const dejarDeEscuchar = alCambiar(() => { ...tu código... });
 // =====================================================================
-import {escuchar,escucharPropio,guardar,visibleBiblioteca} from "./base.js";
+import {escuchar,escucharPropio,guardar,visibleBiblioteca,nivelActivo} from "./base.js";
 
 export const E={albumes:[],canciones:[],etiquetas:[],repertorios:[]};
 
@@ -54,4 +54,7 @@ escuchar('etiquetas',l=>{
 // Repertorios (y las «Mi lista», que viven en la misma colección): ya filtrados por misión.
 // Cada pantalla que los use (repertorio.js, calendario.js, milista.js) aplica su propio filtro
 // extra sobre esta misma lista (p.ej. sin «Mi lista», o solo las de un día, o solo las propias).
-escucharPropio('repertorios',l=>{E.repertorios=l;avisar()});
+// Repertorios OCULTOS (campo «oculto», lo pone la Misión o su Editor): los Usuarios de la misión no los ven (ni aquí, ni en Calendario).
+// Si todavía no se sabe el nivel de la cuenta, tampoco se muestran (así no hay un instante en que se vean). La ventana Compartir (ver.js) no usa esta lista: quien tenga el enlace puede abrirlo.
+// escucharPropio vuelve a llamar a esta función cuando cambia el espacio o la sesión, así que el filtro siempre está al día.
+escucharPropio('repertorios',l=>{const n=nivelActivo();E.repertorios=(n&&n!=='usuario')?l:l.filter(r=>!r.oculto);avisar()});
