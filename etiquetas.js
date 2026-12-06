@@ -103,4 +103,6 @@ vistas.etiquetas=contenedor=>{
   dibujar();
 };
 addEventListener('hashchange',()=>{if(location.hash!=='#etiquetas'){dejarDeEscuchar();dejarDeEscuchar=()=>{};zona=null}});   // al salir de la pantalla se deja de escuchar
+// salirEtiquetas: lo llama la pestaña «Etiquetas» del panel «Configuración» (usuarios.js) al cambiar a otra pestaña.
+export function salirEtiquetas(){dejarDeEscuchar();dejarDeEscuchar=()=>{};zona=null}
 // ===== FIN PANTALLA =====

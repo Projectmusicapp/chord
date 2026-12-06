@@ -45,7 +45,7 @@
 // =====================================================================
 import {aplicarTema,temaVigente,$,esc,guardar,crear,eliminar,escuchar,vistas,ic,modal,aviso,imagen,sesion,establecerSesion,esNivelAdmin,esAdministrador,puedeEditar,configActual,hoyLargo,auth,cambiarMiClave,crearCuentaAuth,crearCuentaComoAdmin,eliminarCuentaAuthComoAdmin,enviarVerificacion,definirApariencia,refrescarCabecera,recargarUsuarioAuth,GENERAL,esNivelGeneral,rolesDe,espaciosDe,nivelEn,camposDeRoles,nivelActivo,espacioActual,ambitoActual,cambiarEspacio} from "./base.js";
 import {ventana as abrirRespaldo} from "./respaldo.js";
-import "./etiquetas.js";   // PANEL: registra la pantalla «Etiquetas» (#etiquetas), que ya no se abre desde Canciones
+import {salirEtiquetas} from "./etiquetas.js";   // registra la pantalla «Etiquetas» (#etiquetas) y la pestaña «Etiquetas» del panel «Configuración»
 import {E,alCambiar} from "./estado.js";
 import {misionesCargadas,alCambiarMisiones,listaMisiones,misionPorId,etiquetaMision,PAISES,alfa,selectorBandera,activarSelectores,banderaHtml} from "./misiones.js";
 import {tarjetaLiturgica,alCambiarLiturgia} from "./liturgico.js";   // tiempo litúrgico (cuadro de Inicio)
@@ -143,40 +143,42 @@ header .dd-usuario button:hover{background:var(--capa);filter:none}
 .espacio .eh h3{color:var(--tx);margin:0;font-size:15px}
 .espacio p{margin:0;color:var(--gris);font-size:13.5px;font-weight:600;line-height:1.5}
 @media(max-width:760px){.bienvenida{padding:22px}}
-[data-vista=usuarios] .seccfg{margin-bottom:30px}
-[data-vista=usuarios] .seccfg>.ch2{margin-bottom:4px}
-[data-vista=usuarios] .seccfg>.ch2 h2{display:flex;align-items:center;gap:8px;font-size:19px}
-[data-vista=usuarios] .ulist{display:grid;gap:8px;margin-top:14px}
-[data-vista=usuarios] .ufila{display:flex;align-items:center;gap:12px;background:var(--capa);border-radius:var(--r-m);padding:10px 12px;flex-wrap:wrap}
-[data-vista=usuarios] .ufila .un{flex:1;min-width:160px}
-[data-vista=usuarios] .ufila b{display:block}
-[data-vista=usuarios] .ufila small{display:block;color:var(--gris);font-weight:500}
-[data-vista=usuarios] .rolchip{display:inline-block;background:var(--suave);color:var(--azul-tx);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
-[data-vista=usuarios] .ufila.inactiva{opacity:.55}
-[data-vista=usuarios] .mb2{display:flex;gap:6px;flex-wrap:wrap}
-[data-vista=usuarios] .pend{display:inline-block;background:var(--oro-claro);color:var(--oro-texto);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
-[data-vista=usuarios] .mlist{display:grid;gap:8px;margin-top:14px}
-[data-vista=usuarios] .mfila{display:flex;flex-direction:column;gap:10px;background:var(--capa);border-radius:var(--r-m);padding:10px 12px}
-[data-vista=usuarios] .mfila-cab{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-[data-vista=usuarios] .mfila-cab .un{flex:1;min-width:160px}
-[data-vista=usuarios] .mfila-cab b{display:block}
-[data-vista=usuarios] .mfila-cab small{display:block;color:var(--gris);font-weight:500}
-[data-vista=usuarios] .mfila-cab .mb2{display:flex;gap:6px;flex-wrap:wrap}
-[data-vista=usuarios] .mroster{display:grid;gap:6px;border-top:1px solid var(--linea);padding-top:10px;margin-top:2px}
-[data-vista=usuarios] .mroster .ufila{background:var(--blanco)}
-[data-vista=usuarios] .mtog{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:44px;padding:0;background:transparent;color:var(--tx);border:0;box-shadow:none;justify-content:flex-start;text-align:left}
-[data-vista=usuarios] .mtog:hover{filter:none;background:transparent}
-[data-vista=usuarios] .mtog b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-[data-vista=usuarios] .mtog .flecha{display:inline-flex;transition:transform .2s}
-[data-vista=usuarios] .mtog[aria-expanded=true] .flecha{transform:rotate(90deg)}
-[data-vista=usuarios] .mcab{display:flex;align-items:center;gap:6px}
-[data-vista=usuarios] .mas{flex:none;width:36px;height:36px;min-height:0;padding:0;display:inline-grid;place-items:center;background:transparent;color:var(--gris);border:0;box-shadow:none;border-radius:50%;margin-left:auto}
-[data-vista=usuarios] .mas:hover,[data-vista=usuarios] .mas:focus-visible{filter:none;background:var(--suave);color:var(--azul-tx)}
+[data-vista=usuarios],[data-vista=configuracion] .seccfg{margin-bottom:30px}
+[data-vista=usuarios],[data-vista=configuracion] .seccfg>.ch2{margin-bottom:4px}
+[data-vista=usuarios],[data-vista=configuracion] .seccfg>.ch2 h2{display:flex;align-items:center;gap:8px;font-size:19px}
+[data-vista=usuarios],[data-vista=configuracion] .ulist{display:grid;gap:8px;margin-top:14px}
+[data-vista=usuarios],[data-vista=configuracion] .ufila{display:flex;align-items:center;gap:12px;background:var(--capa);border-radius:var(--r-m);padding:10px 12px;flex-wrap:wrap}
+[data-vista=usuarios],[data-vista=configuracion] .ufila .un{flex:1;min-width:160px}
+[data-vista=usuarios],[data-vista=configuracion] .ufila b{display:block}
+[data-vista=usuarios],[data-vista=configuracion] .ufila small{display:block;color:var(--gris);font-weight:500}
+[data-vista=usuarios],[data-vista=configuracion] .rolchip{display:inline-block;background:var(--suave);color:var(--azul-tx);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700}
+[data-vista=usuarios],[data-vista=configuracion] .ufila.inactiva{opacity:.55}
+[data-vista=usuarios],[data-vista=configuracion] .mb2{display:flex;gap:6px;flex-wrap:wrap}
+[data-vista=usuarios],[data-vista=configuracion] .pend{display:inline-block;background:var(--oro-claro);color:var(--oro-texto);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+[data-vista=usuarios],[data-vista=configuracion] .mlist{display:grid;gap:8px;margin-top:14px}
+[data-vista=usuarios],[data-vista=configuracion] .mfila{display:flex;flex-direction:column;gap:10px;background:var(--capa);border-radius:var(--r-m);padding:10px 12px}
+[data-vista=usuarios],[data-vista=configuracion] .mfila-cab{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+[data-vista=usuarios],[data-vista=configuracion] .mfila-cab .un{flex:1;min-width:160px}
+[data-vista=usuarios],[data-vista=configuracion] .mfila-cab b{display:block}
+[data-vista=usuarios],[data-vista=configuracion] .mfila-cab small{display:block;color:var(--gris);font-weight:500}
+[data-vista=usuarios],[data-vista=configuracion] .mfila-cab .mb2{display:flex;gap:6px;flex-wrap:wrap}
+[data-vista=usuarios],[data-vista=configuracion] .mroster{display:grid;gap:6px;border-top:1px solid var(--linea);padding-top:10px;margin-top:2px}
+[data-vista=usuarios],[data-vista=configuracion] .mroster .ufila{background:var(--blanco)}
+[data-vista=usuarios],[data-vista=configuracion] .mtog{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:44px;padding:0;background:transparent;color:var(--tx);border:0;box-shadow:none;justify-content:flex-start;text-align:left}
+[data-vista=usuarios],[data-vista=configuracion] .mtog:hover{filter:none;background:transparent}
+[data-vista=usuarios],[data-vista=configuracion] .mtog b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+[data-vista=usuarios],[data-vista=configuracion] .mtog .flecha{display:inline-flex;transition:transform .2s}
+[data-vista=usuarios],[data-vista=configuracion] .mtog[aria-expanded=true] .flecha{transform:rotate(90deg)}
+[data-vista=usuarios],[data-vista=configuracion] .mcab{display:flex;align-items:center;gap:6px}
+[data-vista=usuarios],[data-vista=configuracion] .mas{flex:none;width:36px;height:36px;min-height:0;padding:0;display:inline-grid;place-items:center;background:transparent;color:var(--gris);border:0;box-shadow:none;border-radius:50%;margin-left:auto}
+[data-vista=usuarios],[data-vista=configuracion] .mas:hover,[data-vista=usuarios],[data-vista=configuracion] .mas:focus-visible{filter:none;background:var(--suave);color:var(--azul-tx)}
 .menu-pop{position:fixed;z-index:60;background:var(--blanco);border:1px solid var(--linea);border-radius:12px;box-shadow:var(--sombra-2);padding:6px;min-width:176px;display:grid;gap:2px}
 .menu-pop button{display:flex;align-items:center;gap:8px;width:100%;min-height:38px;padding:6px 10px;background:transparent;color:var(--tx);border:0;box-shadow:none;border-radius:8px;justify-content:flex-start;text-align:left;font-weight:600}
 .menu-pop button:hover,.menu-pop button:focus-visible{filter:none;background:var(--capa)}
 .menu-pop button.peligro{color:var(--rojo,#C0392B)}
-.menu-pop hr{border:0;border-top:1px solid var(--linea);margin:4px 0;width:100%}`;
+.menu-pop hr{border:0;border-top:1px solid var(--linea);margin:4px 0;width:100%}
+.cf-panel{margin-top:14px}
+[data-vista=configuracion] .seccfg:first-child{margin-top:0}`;
 document.head.append(st);
 
 let U=[],listo=false,el=null,pintarEspaciosFn=null;
@@ -295,11 +297,11 @@ function pintarCuentaEnMenu(u){
 }
 
 // ---------- Menú de la cuenta: botón con foto y nombre en la cabecera + panel lateral «Configuración» ----------
-// El panel se despliega desde la derecha ocupando todo el alto. Opciones: Mi cuenta, Usuarios, Etiquetas y Salir.
-//   Usuarios y Etiquetas solo las ven quienes pueden editar (puedeEditar). Tema la ven todas las cuentas. Se cierra con la X, tocando fuera o con Esc.
+// El panel se despliega desde la derecha ocupando todo el alto. Opciones: Mi cuenta, Configuración y Salir.
+//   «Configuración» es la pantalla #configuracion, con pestañas: Mi cuenta, Usuarios, Etiquetas, Tema
+//   y Administración (ver vistas.configuracion más abajo). Se cierra con la X, tocando fuera o con Esc.
 // (no van en la barra de navegación: son acciones de la cuenta, no secciones de contenido)
 const PERSONA='<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>';
-const ETIQ='<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>';
 const sv=(p,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 // =====================================================================
 //  TEMA  ·  modo claro / oscuro, color principal y color de los acordes
@@ -318,16 +320,11 @@ const ACORDES_TEMA=[['#B3261E','Rojo'],['#1F6FEB','Azul'],['#2E7D32','Verde'],['
 const SOL='<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>';
 const LUNA='<path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>';
 const AUTO='<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 010 18z" fill="currentColor"/>';
-const PALETA='<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2a10 10 0 100 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4c3 0 5.6-2.5 5.6-5.6C22 6 17.5 2 12 2z"/>';
-// La ventana del panel «Configuración» → «Tema». Todo se aplica al instante; no hay botón de guardar.
-function ventanaTema(){
-  const o=modal('<div id="tm"></div>'),z=$('#tm',o);
-  const mismo=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
-  const pinta=()=>{
-    const t=temaVigente();
-    const pt=(attr,hex,nombre,sel)=>`<button class="tm-sw" ${attr} aria-pressed="${sel}"><span class="tm-pt" style="background:${hex}"></span><span>${nombre}</span></button>`;
-    z.innerHTML=`<div class="mh"><h2>Tema</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div>
-      <h3 class="tm-h">Modo</h3>
+// La pestaña «Tema» del panel «Configuración». Todo se aplica al instante; no hay botón de guardar.
+function pintarTemaTab(){
+  const t=temaVigente(),mismo=(a,b)=>String(a).toLowerCase()===String(b).toLowerCase();
+  const pt=(attr,hex,nombre,sel)=>`<button class="tm-sw" ${attr} aria-pressed="${sel}"><span class="tm-pt" style="background:${hex}"></span><span>${nombre}</span></button>`;
+  return `<h3 class="tm-h">Modo</h3>
       <div class="tm-modos" role="group" aria-label="Modo">${[['claro','Claro',SOL],['oscuro','Oscuro',LUNA],['auto','Autom\u00e1tico',AUTO]].map(([v,n,p])=>`<button data-modo="${v}" aria-pressed="${t.modo===v}">${sv(p,20)}<span>${n}</span></button>`).join('')}</div>
       <h3 class="tm-h">Color</h3>
       <div class="tm-grid" role="group" aria-label="Color">${COLORES_TEMA.map(([v,n,hex])=>pt(`data-color="${v}"`,hex,n,t.color===v)).join('')}</div>
@@ -335,15 +332,14 @@ function ventanaTema(){
       <div class="tm-grid" role="group" aria-label="Color de los acordes">${ACORDES_TEMA.map(([hex,n])=>pt(`data-acorde="${hex}"`,hex,n,mismo(t.acordes,hex))).join('')}</div>
       <div class="tm-prev" aria-hidden="true"><span class="tm-ac">C          G          Am</span><br>Gloria a Dios en el cielo</div>
       <p class="tm-nota">Se guarda en tu cuenta y se aplica al instante. En modo oscuro las hojas de canciones también se ven oscuras; al imprimir siempre salen en blanco.</p>`;
-  };
-  pinta();
-  o.onclick=e=>{
+}
+function cablearTemaTab(cont){
+  cont.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-    if(d.cx!=null){o.remove();return}
     const cambio=d.modo?{modo:d.modo}:d.color?{color:d.color}:d.acorde?{acordes:d.acorde}:null;
     if(!cambio)return;
     const nuevo={...temaVigente(),...cambio};
-    aplicarTema(nuevo);pinta();
+    aplicarTema(nuevo);cont.innerHTML=pintarTemaTab();
     const a=sesion();
     if(a)Promise.resolve().then(()=>guardar('usuarios',a.id,{tema:nuevo})).catch(()=>aviso('No se pudo guardar el tema en tu cuenta.'));
   };
@@ -373,10 +369,9 @@ export function montarMenuUsuario(salir){
   const boton=cont.querySelector('.btn-usuario'),ops=capa.querySelector('.pcfg-ops');
   // las opciones se arman al abrir: lo que ves depende del espacio de trabajo activo
   const armar=()=>{
-    const ed=puedeEditar(),h=location.hash.slice(1),ac=x=>`aria-current="${h===x}"`;
+    const h=location.hash.slice(1),ac=x=>`aria-current="${h===x}"`;
     ops.innerHTML=`<button data-mc ${ac('cuenta')}>${sv(PERSONA)} Mi cuenta</button>`
-      +(ed?`<button data-us ${ac('usuarios')}>${ic('usr',18)} Usuarios</button><button data-et ${ac('etiquetas')}>${sv(ETIQ)} Etiquetas</button>`:'')
-      +`<button data-tm>${sv(PALETA)} Tema</button>`
+      +`<button data-cf ${ac('configuracion')}>${ic('cfg',18)} Configuración</button>`
       +`<button class="pcfg-sal" data-sal>${ic('out',18)} Salir</button>`;
   };
   const abrir=()=>{armar();const barra=innerWidth-document.documentElement.clientWidth;capa.classList.add('abierta');boton.setAttribute('aria-expanded','true');document.body.style.overflow='hidden';if(barra>0)document.body.style.paddingRight=barra+'px';capa.querySelector('.pcfg-cab .ic').focus({preventScroll:true})};   // el ancho de la barra de scroll se reserva para que la página no se corra (temblor)
@@ -386,9 +381,7 @@ export function montarMenuUsuario(salir){
     const b=e.target.closest('button,[data-pc]');if(!b)return;const d=b.dataset;
     if(d.pc!=null)cerrar(true);
     else if(d.mc!=null){cerrar(false);location.hash='cuenta'}
-    else if(d.us!=null){cerrar(false);location.hash='usuarios'}
-    else if(d.et!=null){cerrar(false);location.hash='etiquetas'}
-    else if(d.tm!=null){cerrar(false);ventanaTema()}
+    else if(d.cf!=null){cerrar(false);location.hash='configuracion'}
     else if(d.sal!=null){cerrar(false);salir()}
   };
   alEscape=e=>{if(e.key==='Escape')cerrar(true)};
@@ -499,7 +492,6 @@ function pintar(){
   const actor=sesion();if(!actor)return;
   el.innerHTML=esNivelAdmin()?pintarAdmin(actor):pintarEquipo(actor);
   el.onclick=clic;
-  if(esNivelAdmin())cablearAdministracion();
 }
 
 // Vista de una cuenta Misión/Editor de misión: solo su propio equipo.
@@ -510,13 +502,13 @@ function pintarEquipo(actor){
 }
 
 // Vista del Administrador (y su Editor): Usuarios (espacio general) / Misiones (con su propio
-// equipo anidado en cada tarjeta) / Administración (nombre, logo, copia de seguridad).
+// equipo anidado en cada tarjeta). «Administración» (nombre, logo, copia de seguridad) ya no va
+// aquí: es su propia pestaña en el panel «Configuración» (ver pintarAdministracion más abajo).
 function pintarAdmin(actor){
   const rango=u=>u.id===actor.id?0:(esAdminU(u)?1:2);        // tu cuenta primero, luego los demás Administradores, luego los Editores
   const admins=cuentasVisibles(actor).sort((a,b)=>rango(a)-rango(b)||(a.nombre||a.correo).localeCompare(b.nombre||b.correo,'es'));
   const misiones=listaMisiones();
   const h=huerfanos();
-  const cfg=configActual();
   return `<div class="ch2"><h1>Usuarios</h1></div>
 
     <section class="seccfg">
@@ -528,34 +520,69 @@ function pintarAdmin(actor){
       <div class="ch2"><h2>${ic('pin',19)} Misiones</h2><button data-nm>${ic('pls',16)} Añadir misión</button></div>
       <div class="mlist">${misiones.map(misionFila).join('')||'<p class="vacio">Aún no hay misiones. Pulsa «Añadir misión» para crear la primera.</p>'}</div>
       ${h.length?`<p class="vacio" style="margin-top:16px">Sin misión asignada (su misión ya no existe):</p><div class="ulist">${h.map(u=>fila(u,actor,'roster')).join('')}</div>`:''}
-    </section>
-
-    <section class="seccfg">
-      <div class="ch2"><h2>${ic('cfg',19)} Administración</h2></div>
-      <div class="ulist">
-        <div class="ufila">
-          <div class="un"><b>Logo de la app</b><small>Se muestra en la cabecera y en el icono de la pestaña.</small></div>
-          <div class="mb2"><button id="bl">${ic('img',16)} Cambiar logo</button>${cfg.logo?`<button class="sec" id="bq">${ic('x',16)} Quitar logo</button>`:''}<input type="file" id="fl" accept="image/*" hidden></div>
-        </div>
-        <div class="ufila">
-          <div class="un"><b>Nombre de la app</b><small>El nombre que aparece junto al logo, arriba de todo.</small></div>
-          <div class="mb2"><button id="bn">${ic('edt',16)} Cambiar nombre</button></div>
-        </div>
-        <div class="ufila">
-          <div class="un"><b>Copia de seguridad</b><small>Descarga todos los datos de la app en un archivo.</small></div>
-          <div class="mb2"><button class="sec" id="br">${ic('cfg',16)} Copia de seguridad</button></div>
-        </div>
-      </div>
     </section>`;
 }
 
-function cablearAdministracion(){
-  const bl=$('#bl',el);if(bl)bl.onclick=()=>$('#fl',el).click();
-  const fl=$('#fl',el);if(fl)fl.onchange=async e=>guardar('config','app',{logo:await imagen(e.target.files[0],200)});
-  const bq=$('#bq',el);if(bq)bq.onclick=()=>{if(confirm('¿Quitar el logo y volver al icono por defecto?'))guardar('config','app',{logo:''})};
-  const bn=$('#bn',el);if(bn)bn.onclick=()=>{const n=prompt('Nombre de la app',configActual().nombre);if(n)guardar('config','app',{nombre:n})};
-  const br=$('#br',el);if(br)br.onclick=abrirRespaldo;
+// ---------- Pestaña «Administración» del panel «Configuración» (nombre/logo de la app, copia de seguridad; solo el nivel Administrador) ----------
+function pintarAdministracion(){
+  const cfg=configActual();
+  return `<div class="ulist">
+    <div class="ufila">
+      <div class="un"><b>Logo de la app</b><small>Se muestra en la cabecera y en el icono de la pestaña.</small></div>
+      <div class="mb2"><button id="bl">${ic('img',16)} Cambiar logo</button>${cfg.logo?`<button class="sec" id="bq">${ic('x',16)} Quitar logo</button>`:''}<input type="file" id="fl" accept="image/*" hidden></div>
+    </div>
+    <div class="ufila">
+      <div class="un"><b>Nombre de la app</b><small>El nombre que aparece junto al logo, arriba de todo.</small></div>
+      <div class="mb2"><button id="bn">${ic('edt',16)} Cambiar nombre</button></div>
+    </div>
+    <div class="ufila">
+      <div class="un"><b>Copia de seguridad</b><small>Descarga todos los datos de la app en un archivo.</small></div>
+      <div class="mb2"><button class="sec" id="br">${ic('cfg',16)} Copia de seguridad</button></div>
+    </div>
+  </div>`;
 }
+function cablearAdministracion(cont){
+  const bl=$('#bl',cont);if(bl)bl.onclick=()=>$('#fl',cont).click();
+  const fl=$('#fl',cont);if(fl)fl.onchange=async e=>guardar('config','app',{logo:await imagen(e.target.files[0],200)});
+  const bq=$('#bq',cont);if(bq)bq.onclick=()=>{if(confirm('¿Quitar el logo y volver al icono por defecto?'))guardar('config','app',{logo:''})};
+  const bn=$('#bn',cont);if(bn)bn.onclick=()=>{const n=prompt('Nombre de la app',configActual().nombre);if(n)guardar('config','app',{nombre:n})};
+  const br=$('#br',cont);if(br)br.onclick=abrirRespaldo;
+}
+
+// ---------- Pantalla «Configuración» (#configuracion): junta en pestañas Mi cuenta, Usuarios, ----------
+//   Etiquetas, Tema y (solo Administrador) Administración. Se abre desde el panel lateral.
+//   Usuarios y Etiquetas solo aparecen si puedeEditar(); Administración solo si esNivelAdmin().
+//   Las pestañas cambian sin recargar la página (ni cambian el hash: siempre #configuracion).
+let tabCfg='cuenta';
+const tabsCfg=()=>[['cuenta','Mi cuenta',true],['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
+// salirTabCfg: limpia la suscripción/estado de la pestaña que se deja (reutilizan el «el» de Usuarios y el «zona» de Etiquetas).
+function salirTabCfg(t){
+  if(t==='usuarios')el=null;
+  else if(t==='etiquetas')salirEtiquetas();
+}
+vistas.configuracion=contenedor=>{
+  tabCfg='cuenta';
+  contenedor.innerHTML=`<div class="ch2"><h1>Configuración</h1></div><div class="cf-tabs tabs" role="tablist" aria-label="Configuración"></div><div class="cf-panel"></div>`;
+  const pintarTabs=()=>{
+    const tabs=tabsCfg();
+    if(!tabs.some(t=>t[0]===tabCfg))tabCfg=tabs[0][0];
+    $('.cf-tabs',contenedor).innerHTML=tabs.map(([k,n])=>`<button class="${tabCfg===k?'':'sec'}" role="tab" aria-selected="${tabCfg===k}" data-tab="${k}">${n}</button>`).join('');
+  };
+  const pintarPanel=()=>{
+    const panel=$('.cf-panel',contenedor);panel.innerHTML='';
+    if(tabCfg==='cuenta')vistas.cuenta(panel);
+    else if(tabCfg==='usuarios'){el=panel;pintar()}
+    else if(tabCfg==='etiquetas')vistas.etiquetas(panel);
+    else if(tabCfg==='tema'){panel.innerHTML=pintarTemaTab();cablearTemaTab(panel)}
+    else if(tabCfg==='administracion'){panel.innerHTML=pintarAdministracion();cablearAdministracion(panel)}
+  };
+  contenedor.onclick=e=>{
+    const b=e.target.closest('[data-tab]');if(!b||b.dataset.tab===tabCfg)return;
+    salirTabCfg(tabCfg);tabCfg=b.dataset.tab;pintarTabs();pintarPanel();
+  };
+  pintarTabs();pintarPanel();
+};
+addEventListener('hashchange',()=>{if(location.hash!=='#configuracion')salirTabCfg(tabCfg)});
 
 // ---------- Misiones (anidadas aquí: ver banner de arriba de este archivo) ----------
 // equipoTodos: todas las cuentas de esta misión (cualquier nivel), para anidarlas en su tarjeta
