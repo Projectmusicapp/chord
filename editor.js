@@ -68,7 +68,7 @@ html:has(#editor.ed),html:has(#editor.ed) body{overflow:hidden}
 #editor.plegada .tb .top{order:2;margin:0;flex:none;flex-wrap:nowrap}
 #editor.plegada .tabs{order:1;flex:1;margin:0;flex-wrap:nowrap}
 #editor.plegada .tabs .der{width:auto;margin-left:auto}
-#editor.plegada #ti,#editor.plegada #al,#editor.plegada .et,#editor.plegada .tb .top>.dd,#editor.plegada #no,#editor.plegada #zm,#editor.plegada #cnt{display:none!important}
+#editor.plegada #ti,#editor.plegada #al,#editor.plegada .et,#editor.plegada .tb .top .dd,#editor.plegada #no,#editor.plegada #zm,#editor.plegada #cnt{display:none!important}
 #editor.plegada .tb .acc{width:auto;margin:0}
 @media(max-width:760px){.tb{padding:10px 8px 6px;margin:0 -8px}.tb .top{gap:6px}.tb #al{flex:1 1 140px}.tb .et{flex:1 1 160px}.tb .et .box{min-width:0;width:100%}.tb .acc{width:100%}.tb .acc button{flex:1}
   .rib{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:thin}.gr{flex:none}.tabs .der{margin-left:0;width:100%;justify-content:space-between}#editor.ed{padding:0 8px 8px}}
@@ -114,7 +114,52 @@ html:has(#editor.ed),html:has(#editor.ed) body{overflow:hidden}
 .pp .enf button{height:28px;min-width:28px;padding:0;background:transparent;color:var(--gris);box-shadow:none;font-size:19px;line-height:1}.pp .enf button:hover{background:var(--capa);color:var(--rojo)}
 .enin{display:flex;gap:6px}.enin input{flex:1;min-width:0;height:34px;padding:3px 8px;border-radius:var(--r-s)}.pp .enin button{height:34px}
 .enerr{color:var(--rojo);font-size:12px;font-weight:600;margin:6px 0 0}
-#editor.plegada .tb .top>.lks{display:none!important}
+#editor.plegada .tb .top .lks{display:none!important}
+/* ===== CELULAR (hasta 760px). En PC todo queda como antes. =====
+   Arriba: ← (o guardar) · nombre · deshacer · rehacer · ⋮ (sin bordes). Debajo: pestañas Letra / Acordes.
+   El botón ⋮ abre desde la derecha el panel «.dpn» (álbum, etiquetas, tonalidad, enlaces).
+   Abajo a la izquierda: botón lápiz (.fab) que activa la edición; ya editando, abajo aparece la barra de herramientas (.rib). */
+.tb .dpn{display:contents}
+.tb .top .ur,.tb .top .detb,.tb .top .ic,.fab{display:none}
+@media(max-width:760px){
+  .tb{padding:4px 6px 2px;background:var(--ed-fondo);backdrop-filter:none;-webkit-backdrop-filter:none}   /* sin backdrop-filter: si no, la barra de abajo (fixed) se pegaría a .tb y no a la pantalla */
+  .tb .top{position:relative;display:flex;flex-wrap:nowrap;align-items:center;gap:0;margin:0}
+  .tb .acc{display:contents}
+  #editor .tb .acc button,#editor .tb .ur button,#editor .tb .top>.detb{background:transparent;border:0;box-shadow:none;color:var(--tx);min-width:0;width:40px;height:40px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
+  #editor .tb .acc button:active,#editor .tb .ur button:active,#editor .tb .top>.detb:active{background:color-mix(in srgb,var(--tx) 14%,transparent)}
+  #editor .tb #no,#editor .tb #ok{order:1;flex:none}
+  #editor .tb .tx{display:none}#editor .tb .ic{display:inline-flex}
+  #editor.editm .tb #no{display:none}
+  #editor:not(.editm) .tb #ok{display:none}
+  #editor .tb #ti{order:2;flex:0 1 auto;min-width:40px;max-width:100%;height:40px;padding:0 6px;border:0;border-radius:0;background:transparent;box-shadow:none;outline:0;font-size:17px;font-weight:700;text-overflow:ellipsis;field-sizing:content}
+  #editor .tb .ur{order:3;display:flex;flex:none;margin-left:auto}
+  #editor.vista .tb .ur button{opacity:.35;pointer-events:none}
+  #editor .tb .top>.detb{order:4;display:inline-flex;flex:none}
+  #editor.dop .tb .top>.detb{background:color-mix(in srgb,var(--tx) 16%,transparent)}
+  /* Panel de detalles: sale desde la derecha; su alto se adapta a lo que lleva dentro */
+  .tb .dpn{display:flex;flex-direction:column;gap:8px;position:absolute;top:100%;right:-6px;z-index:8;box-sizing:border-box;width:min(340px,90vw);max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);overflow:auto;padding:10px;background:var(--ed-fondo);border:1px solid var(--linea-2);border-right:0;border-radius:14px 0 0 14px;box-shadow:0 10px 28px #0007;transform:translateX(104%);visibility:hidden;transition:transform .22s ease,visibility 0s .22s}
+  #editor.dop .tb .dpn{transform:none;visibility:visible;transition:transform .22s ease}
+  .dpn>#al{flex:none;width:100%;min-width:0}
+  .dpn>.et{display:flex;flex-wrap:wrap;flex:none;width:100%}
+  .dpn .et .box{flex:1 1 0;min-width:0;width:auto}
+  .dpn .et #eta{bottom:auto;height:34px}
+  .dpn .et .lista{position:static;flex:1 0 100%;min-width:0;margin-top:6px;box-shadow:none;max-height:200px}
+  .dpn>.dd{display:block;flex:none}.dpn>.dd>button{width:100%}
+  .dpn>.dd:has(#enb){order:9}.dpn>.lks{order:10}
+  #editor.vista .dpn [inert]{opacity:.5}
+  /* Pestañas Letra / Acordes */
+  .tabs{margin:2px 0 0;flex-wrap:nowrap}.tabs>button{flex:1}.tabs .der{display:none}
+  /* Barra de herramientas: fija abajo, una sola fila que se desliza (Texto · Párrafo · Herramientas) */
+  .rib{position:fixed;left:0;right:0;bottom:var(--kb,0px);z-index:6;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));overflow-x:auto;background:var(--ed-fondo);border-top:1px solid var(--linea-2);box-shadow:0 -6px 16px #0005;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .rib::-webkit-scrollbar{display:none}
+  #editor.vista .rib{display:none}
+  .gr{flex:none;padding:0 6px 0 0;border:0;border-radius:0;background:transparent}
+  .gr::after{display:none}
+  .rib .gr+.gr{padding-left:8px;border-left:1px solid var(--linea-2)}
+  /* Botón lápiz (abajo a la izquierda): solo cuando se puede editar y aún no se está editando */
+  #editor.vista .fab{display:grid;place-items:center;position:fixed;left:14px;bottom:calc(16px + var(--kb,0px) + env(safe-area-inset-bottom,0px));z-index:6;width:54px;height:54px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--azul);color:#fff;box-shadow:0 6px 18px #0007}
+  #editor.ed .pg{margin:6px auto 90px}
+}
 `;
 document.head.append(st);
 
@@ -164,6 +209,10 @@ const tieneAc=ls=>(ls||[]).some(l=>l.r.some(r=>r.k));   // ¿la hoja tiene al me
 //  Solo se aceptan enlaces http/https (nada de javascript: ni similares).
 // =====================================================================
 const MAX_ENL=10;
+const IC_ATRAS='<path d="M19 12H5M11 6l-6 6 6 6"/>';                                            // flecha ← (volver)
+const IC_GUARDAR='<path d="M5 3h11l3 3v13a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>';   // disquete (guardar)
+const IC_LAPIZ='<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>';   // lápiz (editar)
+const IC_MAS='<circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/>';   // tres puntos (ajustes)
 const ICONO_ENL='<path d="M10 13a5 5 0 007.1 0l3-3a5 5 0 00-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 00-7.1 0l-3 3A5 5 0 0011 21.1l1.7-1.7"/>';
 const SITIOS=[
   {n:'YouTube',re:/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/,bg:'#ff0000',g:'<path d="M9.5 7.8v8.4l7-4.2z" fill="#fff"/>'},
@@ -199,9 +248,11 @@ export function abrir(s,alCerrar,opc={}){
   ed.albumId=ed.albumId||A[0]?.id;
   ed.lineas=structuredClone(s.lineas||(s.letra||'').split('\n').map(t=>({r:t?[{t}]:[]}))).map(l=>armar(l,aChars(l)));
   if(!ed.ac){ed.ac={};for(const l in ed.acordes){let f='';[...ed.acordes[l]].sort((a,b)=>a.i-b.i).forEach(a=>{f=f.padEnd(a.i,' ')+(f.length>a.i?' ':'')+a.c});ed.ac[l]=f}}
+  const movil=matchMedia('(max-width:760px)').matches,conPluma=movil&&!soloLectura;   // conPluma: celular donde se puede editar (hoja de solo lectura hasta pulsar el lápiz)
+  let vista=conPluma&&!!ed.id;                                // true = se está mirando, no editando (las canciones nuevas abren ya en edición)
   let modo='letra',verEt=false,eq='',rango=null,rangoCol=null,modoAcorde=false,pincel=null,pend=null,zoom=100,plegada=false,popAb=null,uc='#B3161E',uh='#FFF176',ancla=null,inicial='',base='',teniaAcordes=false;
   // rango: la última selección hecha dentro de la hoja (con o sin texto). pend: formato «pendiente» para lo que escribas sin selección.
-  const ov=document.createElement('div');ov.id='editor';ov.className='ed';document.body.append(ov);
+  const ov=document.createElement('div');ov.id='editor';ov.className='ed'+(vista?' vista':'')+(conPluma&&!vista?' editm':'');document.body.append(ov);
   // ===== TIEMPOS · desplegable de etiquetas agrupado (Momentos de la misa · Tiempos lit\u00fargicos · Otros) =====
   const GRUPOS_ET=[['misa','Momentos de la misa'],['tiempo','Tiempos lit\u00fargicos'],['otro','Otros']];
   const grupoEt=t=>t.grupo==='otro'?'otro':t.grupo==='tiempo'?'tiempo':'misa';   // las viejas (sin grupo) son de misa
@@ -279,6 +330,11 @@ export function abrir(s,alCerrar,opc={}){
     const tb=ov.querySelector('.tb'),p=ov.querySelector(`.pp[data-pp="${n}"]`),b=ov.querySelector(`[data-pop="${n}"]`);
     if(!tb||!p||!b)return;
     const T0=tb.getBoundingClientRect(),B=b.getBoundingClientRect();
+    if(b.closest('.rib')&&matchMedia('(max-width:760px)').matches){   // barra inferior: el desplegable sube desde el botón
+      p.style.position='fixed';p.style.top='auto';
+      p.style.bottom=Math.max(4,innerHeight-b.closest('.rib').getBoundingClientRect().top+6)+'px';
+      p.style.left=Math.max(4,Math.min(B.left,innerWidth-p.offsetWidth-4))+'px';return}
+    p.style.position='';p.style.bottom='';
     p.style.top=(B.bottom-T0.top)+'px';
     p.style.left=Math.max(4,Math.min(B.left-T0.left,T0.width-p.offsetWidth-4))+'px';
   };
@@ -747,6 +803,10 @@ export function abrir(s,alCerrar,opc={}){
   // ================= 9. DIBUJAR LA BARRA Y LA HOJA (pinta) =================
   // pinta() vuelve a dibujar todo el editor: fila de arriba, barra de formato, pestañas y hoja.
   // Si quieres cambiar un botón de la barra, búscalo aquí con Ctrl+F.
+  const ajustaTi=()=>{                                       // celular: el cuadro del nombre se ajusta al largo del nombre (si el navegador no lo hace solo)
+    const t=$('#ti',ov);if(!t||!movil||(window.CSS&&CSS.supports&&CSS.supports('field-sizing','content')))return;
+    t.style.width=Math.min(Math.max(t.value.length,3)+2,36)+'ch';
+  };
   const pinta=()=>{
     if(!ed)return;
     const pops=[];                                          // los desplegables se dibujan al final de .tb, fuera de .rib (que se desplaza en móvil)
@@ -755,11 +815,11 @@ export function abrir(s,alCerrar,opc={}){
     const dd=(n,btn,body)=>{pp(n,body);return `<span class="dd">${btn}</span>`};
     const pal=(f,cols)=>`<div class="pal">${cols.map(c=>`<button class="fb" data-f="${f}:${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`).join('')}</div>`;
     const act=ed.tonoAct||ed.tono,fam=modo==='letra'?ed.fuente:ed.fuenteA;
-    ov.innerHTML=`<div class="tb"><div class="barra top"><input id="ti" placeholder="T\u00edtulo de la canci\u00f3n" aria-label="T\u00edtulo de la canci\u00f3n" value="${esc(ed.titulo)}" ${soloLectura?'readonly':''}><select id="al" ${soloLectura?'style="display:none"':''} aria-label="\u00c1lbum" title="\u00c1lbum">${A.map(a=>`<option value="${a.id}" ${a.id===ed.albumId?'selected':''}>${esc(a.nombre)}</option>`).join('')}</select>
-        <div class="et" ${soloLectura?'style="display:none"':''}><div class="box"><input id="eq" value="${esc(eq)}" placeholder="${esc(resumen())}" autocomplete="off" aria-label="Buscar etiqueta"></div><button class="sec" id="eta" aria-label="Ver etiquetas">${svgI('<path d="M6 9l6 6 6-6"/>',14)}</button><div class="lista" ${verEt?'':'hidden'}>${listaEt()}</div></div>
+    ov.innerHTML=`<div class="tb"><div class="barra top"><input id="ti" placeholder="T\u00edtulo de la canci\u00f3n" aria-label="T\u00edtulo de la canci\u00f3n" value="${esc(ed.titulo)}" ${soloLectura||vista?'readonly':''}><div class="dpn"><select id="al" ${soloLectura?'style="display:none"':vista?'inert':''} aria-label="\u00c1lbum" title="\u00c1lbum">${A.map(a=>`<option value="${a.id}" ${a.id===ed.albumId?'selected':''}>${esc(a.nombre)}</option>`).join('')}</select>
+        <div class="et" ${soloLectura?'style="display:none"':vista?'inert':''}><div class="box"><input id="eq" value="${esc(eq)}" placeholder="${esc(resumen())}" autocomplete="off" aria-label="Buscar etiqueta"></div><button class="sec" id="eta" aria-label="Ver etiquetas">${svgI('<path d="M6 9l6 6 6-6"/>',14)}</button><div class="lista" ${verEt?'':'hidden'}>${listaEt()}</div></div>
         <span class="dd" ${soloLectura&&!ed.tono?'style="display:none"':''}><button class="sec" id="tonb" data-pop="ton" ${modo==='letra'?'disabled title="La tonalidad se cambia en la pesta\u00f1a Acordes"':''}>Tonalidad${act?' \u00b7 <b>'+esc(act)+'</b>':''}</button>${pp('ton','','tonbox')}</span>
-        <span class="lks">${chipsEnl()}</span>${soloLectura?'':`<span class="dd"><button class="sec enlb" id="enb" data-pop="enl" title="A\u00f1adir o quitar enlaces (YouTube, Spotify, Drive, Instagram\u2026)" aria-label="Enlaces de la canci\u00f3n">${svgI(ICONO_ENL,16)} Enlace</button>${pp('enl',htmlEnlPop(''),'enlbox')}</span>`}
-        <span class="acc"><button class="sec" id="no">${soloLectura?'Cerrar':'Cancelar'}</button>${soloLectura?'':'<button id="ok">Guardar canci\u00f3n</button>'}</span></div>
+        <span class="lks">${chipsEnl()}</span>${soloLectura?'':`<span class="dd" ${vista?'inert':''}><button class="sec enlb" id="enb" data-pop="enl" title="A\u00f1adir o quitar enlaces (YouTube, Spotify, Drive, Instagram\u2026)" aria-label="Enlaces de la canci\u00f3n">${svgI(ICONO_ENL,16)} Enlace</button>${pp('enl',htmlEnlPop(''),'enlbox')}</span>`}
+        </div><span class="ur">${fb('undo',svgI(UNDO,20),'Deshacer (Ctrl+Z)')}${fb('redo',svgI(REDO,20),'Rehacer (Ctrl+Y)')}</span>${soloLectura&&!ed.tono&&!ed.enlaces.length?'':`<button class="sec detb" data-det title="Ajustes: \u00e1lbum, etiquetas, tonalidad y enlaces" aria-label="Ajustes de la canci\u00f3n">${svgI(IC_MAS,22)}</button>`}<span class="acc"><button class="sec" id="no" aria-label="${soloLectura?'Cerrar':'Volver'}"><span class="tx">${soloLectura?'Cerrar':'Cancelar'}</span><span class="ic">${svgI(IC_ATRAS,22)}</span></button>${soloLectura?'':`<button id="ok" aria-label="Guardar canci\u00f3n"><span class="tx">Guardar canci\u00f3n</span><span class="ic">${svgI(IC_GUARDAR,22)}</span></button>`}</span></div>
       <div class="rib" ${plegada?'hidden':''} ${soloLectura?'style="display:none"':''}>
         <div class="gr" data-g="Texto"><select id="ff" title="Tipo de letra">${optsFuente()}</select><span class="dd szb"><input type="text" id="sz" inputmode="decimal" autocomplete="off" placeholder="16" title="Tama\u00f1o del texto donde est\u00e1 el cursor o la selecci\u00f3n"><button class="sec fb" data-pop="sz" title="Lista de tama\u00f1os" aria-label="Lista de tama\u00f1os">${svgI('<path d="M6 9l6 6 6-6"/>',12)}</button></span>${pp('sz',`<div class="menuAa">${TAMS.map(n=>`<button class="fb" data-f="s:${n}">${n}</button>`).join('')}</div>`,'tamb')}${fb('s-','A\u2212','Reducir tama\u00f1o (Ctrl+Mays+&lt;)')}${fb('s+','A+','Aumentar tama\u00f1o (Ctrl+Mays+&gt;)')}
           ${fb('b','<b>B</b>','Negrita (Ctrl+B)')}${fb('i','<i class="bi">I</i>','Cursiva (Ctrl+I)')}${fb('u','<u>U</u>','Subrayado (Ctrl+U)')}
@@ -770,11 +830,11 @@ export function abrir(s,alCerrar,opc={}){
           ${fb('n:-1',svgI(OUTD,16),'Reducir sangr\u00eda')}${fb('n:1',svgI(IND,16),'Aumentar sangr\u00eda')}
           <select id="lh" title="Interlineado (de toda la hoja)">${[1,1.15,1.35,1.5,2].map(n=>`<option value="${n}" ${n===(ed.lh||1.35)?'selected':''}>${n}</option>`).join('')}</select>
           ${dd('aa',`<button class="sec fb" data-pop="aa" title="May\u00fasculas y min\u00fasculas">Aa</button>`,`<div class="menuAa"><button class="sec fb" data-f="case:up">MAY\u00daSCULAS</button><button class="sec fb" data-f="case:low">min\u00fasculas</button><button class="sec fb" data-f="case:cap">Cada Palabra</button></div>`)}</div>
-        <div class="gr" data-g="Herramientas">${fb('undo',svgI(UNDO,16),'Deshacer (Ctrl+Z)')}${fb('redo',svgI(REDO,16),'Rehacer (Ctrl+Y)')}${fb('pincel',svgI(BRUSH,16),'Copiar formato (selecciona, pulsa, selecciona otro y vuelve a pulsar)')}${fb('clear','T<sub>x</sub>','Borrar formato')}<button class="sec" data-bus title="Buscar y reemplazar">${svgI(FIND,16)} Buscar</button></div></div>
+        <div class="gr" data-g="Herramientas">${fb('undo',svgI(UNDO,16),'Deshacer (Ctrl+Z)')}${fb('redo',svgI(REDO,16),'Rehacer (Ctrl+Y)')}${fb('pincel',svgI(BRUSH,16),'Copiar formato')}${fb('clear','T<sub>x</sub>','Borrar formato')}<button class="sec" data-bus title="Buscar y reemplazar">${svgI(FIND,16)} Buscar</button></div></div>
       <div class="tabs" role="tablist" aria-label="Hoja"><button class="${modo==='letra'?'':'sec'}" id="ml" role="tab" aria-selected="${modo==='letra'}">Letra</button><button class="${modo==='acordes'?'':'sec'}" id="ma" role="tab" aria-selected="${modo==='acordes'}">Acordes</button>
         <span class="der"><select id="zm" title="Zoom de la hoja">${[50,75,100,125,150,200].map(n=>`<option value="${n}" ${n===zoom?'selected':''}>${n}%</option>`).join('')}</select><span id="cnt" class="cnt"></span><button class="sec" data-plegar ${soloLectura?'style="display:none"':''} title="${plegada?'Mostrar el t\u00edtulo, el \u00e1lbum y las herramientas':'Ocultar el t\u00edtulo, el \u00e1lbum y las herramientas para tener m\u00e1s espacio'}" aria-label="${plegada?'Mostrar herramientas':'Ocultar herramientas'}">${plegada?'\u25BC':'\u25B2'}</button></span></div>${pops.join('')}</div>
-      <div class="pg" style="--lh:${ed.lh||1.35};zoom:${zoom/100};${cssFuente(fam)?'font-family:'+esc(cssFuente(fam))+';':''}"><div id="le" class="le" contenteditable="${soloLectura?'false':'true'}" spellcheck="false" role="textbox" ${soloLectura?'aria-readonly="true"':''} aria-multiline="true" aria-label="${modo==='letra'?'Letra':'Acordes'} de la canci\u00f3n">${hojaHtml()}</div></div>`;
-    cnt();refTono();marcarBotones();
+      <div class="pg" style="--lh:${ed.lh||1.35};zoom:${zoom/100};${cssFuente(fam)?'font-family:'+esc(cssFuente(fam))+';':''}"><div id="le" class="le" contenteditable="${soloLectura||vista?'false':'true'}" spellcheck="false" role="textbox" ${soloLectura||vista?'aria-readonly="true"':''} aria-multiline="true" aria-label="${modo==='letra'?'Letra':'Acordes'} de la canci\u00f3n">${hojaHtml()}</div></div>${soloLectura?'':`<button class="fab" data-edit title="Editar la canci\u00f3n" aria-label="Editar la canci\u00f3n">${svgI(IC_LAPIZ,24)}</button>`}`;
+    cnt();refTono();marcarBotones();ajustaTi();
     if(popAb)colocaPop(popAb);
   };
 
@@ -788,8 +848,22 @@ export function abrir(s,alCerrar,opc={}){
     marcarBotones();
   };
   document.addEventListener('selectionchange',sc);
-  limpieza=()=>{document.removeEventListener('selectionchange',sc);clearTimeout(reloj)};
-  const cerrar=()=>{limpieza();limpieza=null;ed=null;ov.remove();if(alCerrar)alCerrar()};
+  // Teclado en pantalla (celular): la barra de abajo sube para quedar encima del teclado
+  const vv=window.visualViewport;
+  const ajKb=()=>{if(vv)ov.style.setProperty('--kb',Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop))+'px')};
+  if(vv){vv.addEventListener('resize',ajKb);vv.addEventListener('scroll',ajKb);ajKb()}
+  // Botón «atrás» del navegador / del celular: cierra el editor y vuelve al lugar anterior (sin ir a otra pantalla)
+  let entradaNav=false;
+  const alAtras=()=>{
+    if(!ed)return;
+    entradaNav=false;                                              // el navegador ya quitó nuestra entrada del historial
+    if(!soloLectura){leer();if(snapFull()!==inicial&&!confirm('\u00bfDescartar los cambios?')){try{history.pushState({editorCancion:1},'',location.href);entradaNav=true}catch(_){}return}}
+    cerrar();
+  };
+  limpieza=()=>{document.removeEventListener('selectionchange',sc);clearTimeout(reloj);window.removeEventListener('popstate',alAtras);if(vv){vv.removeEventListener('resize',ajKb);vv.removeEventListener('scroll',ajKb)}};
+  const cerrar=()=>{const volver=entradaNav;entradaNav=false;limpieza();limpieza=null;ed=null;ov.remove();if(volver){try{history.back()}catch(_){}}if(alCerrar)alCerrar()};
+  try{history.pushState({editorCancion:1},'',location.href);entradaNav=true}catch(_){}
+  window.addEventListener('popstate',alAtras);
 
   // «Más colores»: el selector del sistema le quita la selección al texto. Se guarda al abrirlo y se devuelve antes de pintar.
   ov.addEventListener('pointerdown',e=>{if(!e.target.closest('.mas'))return;
@@ -797,6 +871,9 @@ export function abrir(s,alCerrar,opc={}){
     const v=r&&le.contains(r.commonAncestorContainer)&&!r.collapsed?r:rango;
     rangoCol=v&&!v.collapsed&&le.contains(v.commonAncestorContainer)?v.cloneRange():null},true);
   const restauraSel=()=>{if(!rangoCol)return;const x=getSelection();x.removeAllRanges();x.addRange(rangoCol);rango=rangoCol.cloneRange();rangoCol=null};
+  ov.addEventListener('pointerdown',e=>{if(ov.classList.contains('dop')&&!e.target.closest('.dpn,.pp,.detb'))ov.classList.remove('dop')});   // tocar fuera del panel de ajustes lo cierra
+  ov.addEventListener('focusin',e=>{if(e.target.closest&&e.target.closest('#le'))ov.classList.remove('dop')});                          // escribir en la hoja también
+  ov.addEventListener('input',e=>{if(e.target.id==='ti')ajustaTi()});
   ov.onmousedown=e=>{if(e.target.closest('.fb'))e.preventDefault()};   // los botones no le quitan la selección al texto
   ov.onfocusin=e=>{if(e.target.id==='eq'){verEt=true;const l=ov.querySelector('.lista');if(l)l.hidden=false;refEt()}
     else if(e.target.id==='sz')e.target.select();
@@ -861,7 +938,7 @@ export function abrir(s,alCerrar,opc={}){
     if(pb){popAb=popAb===pb.dataset.pop?null:pb.dataset.pop;ov.querySelectorAll('.pp').forEach(x=>x.hidden=x.dataset.pp!==popAb);if(popAb==='ton')refTono();if(popAb==='sz')marcaTam();if(popAb)colocaPop(popAb);return}
     if(!tg.closest('.pp'))cierraPop();
     if(verEt){verEt=false;ov.querySelector('.lista').hidden=true;eq='';const i=$('#eq',ov);if(i)i.value='';refEt()}
-    const t=tg.closest('[id],[data-f],[data-bus],[data-tt],[data-tv],[data-tf],[data-tr],[data-tk],[data-plegar],[data-enx]')||tg,d=t.dataset;leer();
+    const t=tg.closest('[id],[data-f],[data-bus],[data-tt],[data-tv],[data-tf],[data-tr],[data-tk],[data-plegar],[data-enx],[data-det],[data-edit]')||tg,d=t.dataset;leer();
     if(t.id==='ok'){
       if(soloLectura)return;
       if(!ed.titulo.trim())return alert('Escribe un t\u00edtulo.');
@@ -875,7 +952,11 @@ export function abrir(s,alCerrar,opc={}){
         if(!teniaAcordes&&tieneAc(ed.lineasA)&&!ed.acordesEn)ed.acordesEn=Date.now();
         else if(cambio)ed.editadoEn=Date.now();
       }
-      const {id,acordes,...x}=ed;id?guardar('canciones',id,x,false):crear('canciones',x);cerrar();return}
+      const {id,acordes,...x}=ed;
+      if(conPluma&&id){                                      // celular: guarda y se queda; se desactiva la edición
+        guardar('canciones',id,x,false);inicial=snapFull();teniaAcordes=tieneAc(ed.lineasA);
+        vista=true;ov.classList.remove('editm','dop');ov.classList.add('vista');cierraPop();pinta();return}
+      id?guardar('canciones',id,x,false):crear('canciones',x);cerrar();return}
     if(t.id==='no'){if(!soloLectura&&snapFull()!==inicial&&!confirm('\u00bfDescartar los cambios?'))return;return cerrar()}
     if(t.id==='ena'){agregaEnlace();return}
     if(d.enx!=null){if(soloLectura)return;ed.enlaces.splice(+d.enx,1);enErr='';refEnl('');return}
@@ -891,6 +972,8 @@ export function abrir(s,alCerrar,opc={}){
     if(d.tf!=null){if(soloLectura)return;ed.tono=ed.tonoAct||ed.tono;refTono();return}
     if(d.tr!=null){if(soloLectura)return;ed.tono='';ed.tonoAct='';refTono();return}
     if(d.tk!=null){if(soloLectura&&!ed.tono)return;if(!ed.tono){ed.tono=ed.tonoAct=d.tk;refTono()}else irATono(d.tk);return}
+    if(d.det!=null){ov.classList.toggle('dop');return}                      // celular: abre / cierra el panel de ajustes
+    if(d.edit!=null){if(!conPluma)return;vista=false;ov.classList.remove('vista','dop');ov.classList.add('editm');pinta();return}   // lápiz: activa la edición
     if(d.plegar!=null){plegada=!plegada;ov.querySelector('.rib').hidden=plegada;ov.classList.toggle('plegada',plegada);t.textContent=plegada?'\u25BC':'\u25B2';t.setAttribute('aria-label',plegada?'Mostrar herramientas':'Ocultar herramientas');t.title=plegada?'Mostrar el t\u00edtulo, el \u00e1lbum y las herramientas':'Ocultar el t\u00edtulo, el \u00e1lbum y las herramientas para tener m\u00e1s espacio';return}
     if(d.f&&soloLectura)return;
     if(d.f){const [p,...r]=d.f.split(':'),v=r.join(':');
