@@ -188,11 +188,12 @@ async function iniciarVer() {
   addEventListener('hashchange', () => { if (!location.hash.startsWith('#ver/')) location.reload(); });
 }
 
-let appIniciada = false, dejarDeEscuchar = null;
+let appIniciada = false, dejarDeEscuchar = null, esperaMax = null;
 
 function escucharAuth() {
   alCambiarAuth(async user => {
     if (dejarDeEscuchar) { dejarDeEscuchar(); dejarDeEscuchar = null }
+    if (esperaMax) { clearTimeout(esperaMax); esperaMax = null }   // si no, un timer de una entrada anterior puede disparar durante esta
     appIniciada = false;
     if (!user) {
       establecerSesion(null);
@@ -200,17 +201,18 @@ function escucharAuth() {
       if (sinCuentas()) mostrarPrimerAdmin(); else mostrarLogin();
       return;
     }
-    const esperaMax = setTimeout(() => {
+    esperaMax = setTimeout(() => {
       if (!appIniciada) {
         document.body.classList.add('sin-sesion');
         const app = document.getElementById('app');
-        app.innerHTML = marco(`<h1>No encontramos tu cuenta</h1><p class="ayuda">Puede que un Administrador la haya eliminado. Contáctalo, o intenta salir y entrar de nuevo.</p><button type="button" id="salirSinCuenta">Salir</button>`);
+        app.innerHTML = marco(`<h1>Esto está tardando más de lo normal</h1><p class="ayuda">Puede ser tu conexión. Si el problema sigue, puede que un Administrador haya eliminado tu cuenta: contáctalo.</p><button type="button" id="reintentarSinCuenta">Reintentar</button><button type="button" class="lnk" id="salirSinCuenta">Salir</button>`);
+        app.querySelector('#reintentarSinCuenta').onclick = () => location.reload();
         app.querySelector('#salirSinCuenta').onclick = () => salir();
       }
     }, 6000);
     dejarDeEscuchar = escucharDoc('usuarios', user.uid, datos => {
       if (!datos) return;   // aún se está creando (justo después de registrarse) o ya no existe
-      clearTimeout(esperaMax);
+      if (esperaMax) { clearTimeout(esperaMax); esperaMax = null }
       if (datos.activo === false) { salir(); return }
       establecerSesion({ id: user.uid, correo: user.email, emailVerified: user.emailVerified, ...datos });
       if (appIniciada) return;   // ya está dentro de la app; esto solo refresca la sesión (p.ej. le cambiaron el rol)

@@ -34,7 +34,12 @@ export const fcss=n=>!n?'':(FF[n]||('"'+String(n).replace(/["\\<>]/g,'')+'",sans
 export const OKC=/^(#[0-9a-f]{3,8}|rgba?\([\d\s,.]+\))$/i;
 // ROJOV: el rojo antiguo de los acordes (#b3261e). En las canciones se pinta con el color de acordes que eligió cada cuenta (Tema); solo la letra normal no se toca.
 const ROJOV=c=>{c=String(c||'').toLowerCase().replace(/\s/g,'');return c==='#b3261e'||c==='rgb(179,38,30)'};
-export const est=(r,cr)=>(r.s?'font-size:'+r.s+'px;':'')+(r.k?'font-weight:700;color:var(--acorde,#b3261e);':'')+(r.b?'font-weight:700;':'')+(r.i?'font-style:italic;':'')+((r.u||r.x)?'text-decoration:'+[r.u&&'underline',r.x&&'line-through'].filter(Boolean).join(' ')+';':'')+(OKC.test(r.c||'')?(cr&&ROJOV(r.c)?'color:var(--acorde,#b3261e);':'color:'+r.c+';'):'')+(OKC.test(r.h||'')?'background-color:'+r.h+';':'');
+// numPx/numN: valida que un tamaño/sangría sea de verdad un número (nunca un string cualquiera) antes de meterlo en un style="...".
+// No debería hacer falta (la UI del editor solo deja elegir valores de una lista o +-1), pero estos datos vienen de Firestore
+// y, sin verlo desde este repo, no hay garantía de que las reglas del servidor los validen igual que el cliente.
+const numOk=(v,max=400)=>{const n=+v;return Number.isFinite(n)&&n>0&&n<=max?n:null};
+const ALINEA=['left','center','right','justify'];
+export const est=(r,cr)=>{const s=numOk(r.s);return(s?'font-size:'+s+'px;':'')+(r.k?'font-weight:700;color:var(--acorde,#b3261e);':'')+(r.b?'font-weight:700;':'')+(r.i?'font-style:italic;':'')+((r.u||r.x)?'text-decoration:'+[r.u&&'underline',r.x&&'line-through'].filter(Boolean).join(' ')+';':'')+(OKC.test(r.c||'')?(cr&&ROJOV(r.c)?'color:var(--acorde,#b3261e);':'color:'+r.c+';'):'')+(OKC.test(r.h||'')?'background-color:'+r.h+';':'')};
 const hl=(c,t)=>{c=c||[];t=String(t||'');let h='',i=0;while(i<t.length){let j=i;while(j<t.length&&(c[j]||0)===(c[i]||0))j++;h+=OKC.test(c[i]||'')?`<span style="color:${ROJOV(c[i])?'var(--acorde,#b3261e)':c[i]}">${esc(t.slice(i,j))}</span>`:esc(t.slice(i,j));i=j}return h};
 
 // Álbum de la canción (gris, pequeño, debajo del título). Si no hay álbum no dibuja nada.
@@ -47,13 +52,13 @@ export const esPeticiones=n=>String(n||'').trim().toLowerCase()==='peticiones';
 export const textosDespues=(r,k,todos)=>(r.textosOrd||[]).filter(id=>r.textos&&r.textos[id]).map(id=>({id,...r.textos[id]})).filter(t=>t.despues===k&&(todos||(t.titulo||'').trim()||(t.texto||'').trim()));
 // Cada texto guarda sus líneas {r:[tramos]} (mismo modelo que las canciones) y su tipo de letra. Los textos antiguos solo tienen «texto» simple.
 export const lineasTx=t=>t&&t.lineas&&t.lineas.length?t.lineas:String((t&&t.texto)||'').split('\n').map(s=>({r:s?[{t:s}]:[]}));
-export const lineasTxHtml=ls=>ls.map(l=>`<div class="tl" style="font-size:${l.s||16}px;${l.a?'text-align:'+l.a+';':''}${l.n?'padding-left:'+l.n*28+'px;':''}">${l.r.map(x=>`<span style="${est(x)}">${esc(x.t)}</span>`).join('')||'<br>'}</div>`).join('');
+export const lineasTxHtml=ls=>ls.map(l=>`<div class="tl" style="font-size:${numOk(l.s)||16}px;${ALINEA.includes(l.a)?'text-align:'+l.a+';':''}${numOk(l.n,20)?'padding-left:'+numOk(l.n,20)*28+'px;':''}">${l.r.map(x=>`<span style="${est(x)}">${esc(x.t)}</span>`).join('')||'<br>'}</div>`).join('');
 export const textoHtml=t=>{const ls=lineasTx(t),f=fcss(t&&t.fuente);return ls.some(l=>plano(l).trim())?`<div class="sg"><div class="txn" style="${f?'font-family:'+esc(f)+';':''}">${lineasTxHtml(ls)}</div></div>`:''};
 
 function hojaAcordes(c,o){
   const f=fcss(c.fuenteA),tono=c.tonoAct||c.tono;
-  let h=`<div class="sg" style="${f?'font-family:'+f+';':''}${c.lh?'--lh:'+c.lh+';':''}"><div class="st">${esc(c.titulo)}${(o.tono||tonoNormal)(tono||'')}</div>${albumHtml(o.album)}`;
-  c.lineasA.forEach(l=>{h+=`<div class="rl" style="font-size:${l.s||16}px;padding-left:${(l.n||0)*28}px;${l.a?'text-align:'+l.a+';':''}">${l.r.map(x=>`<span style="${est(x,1)}">${esc(x.t)}</span>`).join('')||'&nbsp;'}</div>`});
+  let h=`<div class="sg" style="${f?'font-family:'+f+';':''}${numOk(c.lh,4)?'--lh:'+numOk(c.lh,4)+';':''}"><div class="st">${esc(c.titulo)}${(o.tono||tonoNormal)(tono||'')}</div>${albumHtml(o.album)}`;
+  c.lineasA.forEach(l=>{h+=`<div class="rl" style="font-size:${numOk(l.s)||16}px;padding-left:${(numOk(l.n,20)||0)*28}px;${ALINEA.includes(l.a)?'text-align:'+l.a+';':''}">${l.r.map(x=>`<span style="${est(x,1)}">${esc(x.t)}</span>`).join('')||'&nbsp;'}</div>`});
   return h+'</div>';
 }
 // cancion(c, ac, o): dibuja una canción. ac = mostrar acordes.
@@ -64,12 +69,12 @@ export function cancion(c,ac,o={}){
   if(ac&&c.lineasA&&c.lineasA.some(l=>l.r.length))return hojaAcordes(c,o);
   const cc=c.cc||{},blq=(n,t,k)=>`<div class="rc"><b>${n}:</b>${hl(cc[k],t)}</div>`;
   const L=c.lineas||(c.letra||'').split('\n').map(t=>({r:t?[{t}]:[]})),it=c.interludios||[];
-  let h=`<div class="sg" style="${fcss(ac?c.fuenteA:c.fuente)?'font-family:'+fcss(ac?c.fuenteA:c.fuente)+';':''}${c.lh?'--lh:'+c.lh+';':''}"><div class="st">${esc(c.titulo)}${ac?(o.tono||tonoNormal)(c.tonoAct||c.tono||''):''}</div>${albumHtml(o.album)}`;
+  let h=`<div class="sg" style="${fcss(ac?c.fuenteA:c.fuente)?'font-family:'+fcss(ac?c.fuenteA:c.fuente)+';':''}${numOk(c.lh,4)?'--lh:'+numOk(c.lh,4)+';':''}"><div class="st">${esc(c.titulo)}${ac?(o.tono||tonoNormal)(c.tonoAct||c.tono||''):''}</div>${albumHtml(o.album)}`;
   if(ac&&c.intro&&c.intro.trim())h+=blq('Intro',c.intro,'intro');
   L.forEach((l,i)=>{
-    const z=l.s||16,ca=ac&&c.ac&&c.ac[i];
-    if(ca&&ca.trim())h+=`<div class="rc" style="font-size:${z}px;padding-left:${(l.n||0)*28}px">${hl(cc['a'+i],ca)}</div>`;
-    h+=`<div class="rl" style="font-size:${z}px;padding-left:${(l.n||0)*28}px;${!ac&&l.a?'text-align:'+l.a+';':''}">${l.r.map(r=>`<span style="${est(r,1)}">${esc(r.t)}</span>`).join('')||'&nbsp;'}</div>`;
+    const z=numOk(l.s)||16,sg=(numOk(l.n,20)||0)*28,ca=ac&&c.ac&&c.ac[i];
+    if(ca&&ca.trim())h+=`<div class="rc" style="font-size:${z}px;padding-left:${sg}px">${hl(cc['a'+i],ca)}</div>`;
+    h+=`<div class="rl" style="font-size:${z}px;padding-left:${sg}px;${!ac&&ALINEA.includes(l.a)?'text-align:'+l.a+';':''}">${l.r.map(r=>`<span style="${est(r,1)}">${esc(r.t)}</span>`).join('')||'&nbsp;'}</div>`;
     if(ac)it.filter(x=>x.despues===i).forEach(x=>{if((x.texto||'').trim())h+=blq('Interludio',x.texto,'i:'+x.id)});
   });
   if(ac)it.filter(x=>x.despues<0||x.despues>=L.length).forEach(x=>{if((x.texto||'').trim())h+=blq('Interludio',x.texto,'i:'+x.id)});

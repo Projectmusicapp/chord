@@ -14,7 +14,7 @@
 //  de abajo (p. ej. al agregar un archivo .js nuevo a la app), así los
 //  dispositivos borran la copia vieja y guardan la nueva.
 // =====================================================================
-const CACHE_VERSION='v3';
+const CACHE_VERSION='v4';
 const CACHE='musicapp-'+CACHE_VERSION;
 
 // El cascarón de la app: todo lo que hace falta para que la página cargue y funcione,
@@ -24,7 +24,7 @@ const CASCARON=[
   './','index.html','estilos.css','manifest.json','icon.svg','icon-192.png','icon-512.png',
   'firebase-config.js','base.js','estado.js','misiones.js','banderas.js','usuarios.js',
   'login.js','instalar.js','respaldo.js','canciones.js','editor.js','etiquetas.js','escalas.js','equipos.js',
-  'calendario.js','milista.js','repertorio.js','ver.js','hoja.js','musica.js','formato.js','liturgico.js',
+  'calendario.js','repertorio.js','ver.js','hoja.js','musica.js','formato.js','liturgico.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js',
   'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'
@@ -66,7 +66,7 @@ self.addEventListener('fetch',e=>{
     const cache=await caches.open(CACHE);
     const enCache=await cache.match(req);
     const deRed=fetch(req).then(res=>{if(res&&res.ok)cache.put(req,res.clone());return res}).catch(()=>null);
-    if(enCache)return enCache;
+    if(enCache){e.waitUntil(deRed);return enCache}   // waitUntil: que el navegador no mate el Service Worker antes de que termine de refrescar la caché
     const fresco=await deRed;
     if(fresco)return fresco;
     if(req.mode==='navigate')return (await cache.match('./'))||new Response('Sin conexión',{status:503,statusText:'Sin conexión'});

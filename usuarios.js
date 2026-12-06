@@ -43,7 +43,7 @@
 //  Una cuenta creada desde «Nueva cuenta» queda con requiereVerificacion:false:
 //  se confía en quien la dio de alta. Solo el autorregistro exige verificar.
 // =====================================================================
-import {aplicarTema,temaVigente,$,esc,guardar,crear,eliminar,escuchar,vistas,ic,modal,aviso,imagen,sesion,establecerSesion,esNivelAdmin,esAdministrador,puedeEditar,configActual,hoyLargo,auth,cambiarMiClave,crearCuentaAuth,crearCuentaComoAdmin,enviarVerificacion,definirApariencia,refrescarCabecera,recargarUsuarioAuth,GENERAL,esNivelGeneral,rolesDe,espaciosDe,nivelEn,camposDeRoles,nivelActivo,espacioActual,ambitoActual,cambiarEspacio} from "./base.js";
+import {aplicarTema,temaVigente,$,esc,guardar,crear,eliminar,escuchar,vistas,ic,modal,aviso,imagen,sesion,establecerSesion,esNivelAdmin,esAdministrador,puedeEditar,configActual,hoyLargo,auth,cambiarMiClave,crearCuentaAuth,crearCuentaComoAdmin,eliminarCuentaAuthComoAdmin,enviarVerificacion,definirApariencia,refrescarCabecera,recargarUsuarioAuth,GENERAL,esNivelGeneral,rolesDe,espaciosDe,nivelEn,camposDeRoles,nivelActivo,espacioActual,ambitoActual,cambiarEspacio} from "./base.js";
 import {ventana as abrirRespaldo} from "./respaldo.js";
 import "./etiquetas.js";   // PANEL: registra la pantalla «Etiquetas» (#etiquetas), que ya no se abre desde Canciones
 import {E,alCambiar} from "./estado.js";
@@ -226,16 +226,23 @@ definirApariencia(()=>{const a=sesion();if(!a)return null;const id=ambitoActual(
 addEventListener('ambitocambio',refrescarCabecera);
 
 // ---------- Primera cuenta / autorregistro (los llama login.js) ----------
+// Si falla lo de después de crear la cuenta en Firebase Auth (guardar el perfil en Firestore, enviar el
+// correo de verificación...), se borra esa cuenta de Auth en vez de dejarla huérfana: sin esto, la persona
+// no podría volver a registrarse con ese correo (ya existiría en Auth) ni entrar (no tiene perfil en Firestore).
+async function sinDejarHuerfana(cred,fn){
+  try{await fn();return cred.user}
+  catch(e){try{await cred.user.delete()}catch(e2){}throw e}
+}
 export async function crearPrimerAdmin(nombre,correo,clave){
   const cred=await crearCuentaAuth(correo,clave);
-  await guardar('usuarios',cred.user.uid,{nombre:nombre||correo,correo,rol:'admin',editorDe:null,misionId:null,activo:true,creadoPor:null,requiereVerificacion:false,creadoEn:Date.now()});
-  return cred.user;
+  return sinDejarHuerfana(cred,()=>guardar('usuarios',cred.user.uid,{nombre:nombre||correo,correo,rol:'admin',editorDe:null,misionId:null,activo:true,creadoPor:null,requiereVerificacion:false,creadoEn:Date.now()}));
 }
 export async function autorregistrar(nombre,correo,clave,misionId){
   const cred=await crearCuentaAuth(correo,clave);
-  await enviarVerificacion(cred.user);
-  await guardar('usuarios',cred.user.uid,{nombre:nombre||correo,correo,rol:'usuario',editorDe:null,misionId,activo:true,creadoPor:null,requiereVerificacion:true,creadoEn:Date.now()});
-  return cred.user;
+  return sinDejarHuerfana(cred,async()=>{
+    await enviarVerificacion(cred.user);
+    await guardar('usuarios',cred.user.uid,{nombre:nombre||correo,correo,rol:'usuario',editorDe:null,misionId,activo:true,creadoPor:null,requiereVerificacion:true,creadoEn:Date.now()});
+  });
 }
 
 // rolesCreables: los niveles que puede crear quien está trabajando ahora (según su nivel en el espacio activo)
@@ -759,11 +766,13 @@ function formNuevo(){
     if(!correo||!clave)return err('Escribe correo y contraseña.');
     const problema=rl.validar();if(problema)return err(problema);
     const btn=$('#ok',o);btn.disabled=true;
+    let uid=null;
     try{
-      const uid=await crearCuentaComoAdmin(correo,clave);
+      uid=await crearCuentaComoAdmin(correo,clave);
       await guardar('usuarios',uid,{nombre:nombre||correo,correo,...camposDeRoles(rl.leer()),activo:true,creadoPor:actor.id,requiereVerificacion:false,creadoEn:Date.now()});
       o.remove();aviso('Cuenta creada.');
     }catch(ex){
+      if(uid)try{await eliminarCuentaAuthComoAdmin(correo,clave)}catch(ex2){}   // ya se creó en Auth pero falló guardar el perfil: no dejarla huérfana
       btn.disabled=false;
       err(ERRORES_AUTH[ex.code]||'No se pudo crear la cuenta. Intenta de nuevo.');
     }

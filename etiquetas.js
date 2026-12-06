@@ -77,7 +77,9 @@ function dibujar(){
 }
 
 // Añadir una etiqueta nueva con lo escrito en el cuadro
-const añadir=grupo=>{const campo=$('#nt-'+grupo,zona),nombre=campo.value.trim();if(nombre){crear('etiquetas',{nombre,grupo});campo.value=''}};   // recibe el grupo ('misa' u 'otro') y lo guarda en la etiqueta
+const añadir=grupo=>{const campo=$('#nt-'+grupo,zona),nombre=campo.value.trim();if(!nombre)return;
+  if(E.etiquetas.some(t=>grupoDe(t)===grupo&&(t.nombre||'').trim().toLowerCase()===nombre.toLowerCase())){campo.focus();return}   // ya existe una igual en este grupo
+  crear('etiquetas',{nombre,grupo});campo.value=''};   // recibe el grupo ('misa' u 'otro') y lo guarda en la etiqueta
 
 // ===== PANTALLA · la vista =====
 vistas.etiquetas=contenedor=>{

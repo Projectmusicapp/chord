@@ -169,8 +169,8 @@ function clic(e){
   if(d.nav!=null){mes=d.nav==='0'?new Date():new Date(mes.getFullYear(),mes.getMonth()+ +d.nav,1);mes.setDate(1);if(d.nav==='0')sel=ymd(new Date());form=null;pCal();pPan();$(`[data-nav="${d.nav}"]`).focus()}
   else if(d.dia){sel=d.dia;form=null;pCal();pPan();const b=$(`[data-dia="${sel}"]`);if(b)b.focus()}
   else if(d.add!=null){form={titulo:'',hora:'',color:COL[0],notas:''};pPan();$('#ft').focus()}
-  else if(d.e){form={...E.find(x=>x.id===d.e)};pPan();$('#ft').focus()}
-  else if(d.x){const v=E.find(x=>x.id===d.x);eliminar('eventos',v,'el evento "'+v.titulo+'"')}
+  else if(d.e){if(!puedeEditar())return;form={...E.find(x=>x.id===d.e)};pPan();$('#ft').focus()}
+  else if(d.x){if(!puedeEditar())return;const v=E.find(x=>x.id===d.x);if(v)eliminar('eventos',v,'el evento "'+v.titulo+'"')}
   else if(d.fc){form.color=d.fc;pPan()}
   else if(d.no!=null){form=null;pPan()}
   else if(d.ok!=null){

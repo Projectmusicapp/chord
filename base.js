@@ -21,7 +21,14 @@ const compat=d=>{
   return d;
 };
 export const escuchar=(col,fn,alError)=>onSnapshot(collection(db,col),s=>fn(s.docs.map(d=>compat({...d.data(),id:d.id}))),alError||(e=>console.error('No se pudo leer «'+col+'»:',e)));   // alError (opcional): qué hacer si falla la lectura
-export const escucharDoc=(col,id,fn)=>onSnapshot(doc(db,col,id),s=>fn(s.exists()?compat({...s.data(),id:s.id}):null));
+// alError (opcional): qué hacer si falla la lectura. Si «id» no es válido (vacío, con una «/»...), doc()
+// tira una excepción al instante (antes de poder escuchar nada); se trata igual que un documento
+// inexistente (fn(null)), así la pantalla que llama a esto no se rompe ni se queda cargando para siempre.
+export const escucharDoc=(col,id,fn,alError)=>{
+  const err=alError||(e=>console.error('No se pudo leer «'+col+'/'+id+'»:',e));
+  try{return onSnapshot(doc(db,col,id),s=>fn(s.exists()?compat({...s.data(),id:s.id}):null),err)}
+  catch(e){err(e);fn(null);return ()=>{}}
+};
 
 // ===== AUTENTICACIÓN (Firebase Authentication: correo + contraseña) =====
 export const alCambiarAuth=fn=>onAuthStateChanged(auth,fn);
@@ -43,6 +50,19 @@ export async function crearCuentaComoAdmin(correo,clave){
     const cred=await createUserWithEmailAndPassword(secAuth,correo,clave);
     await signOut(secAuth);
     return cred.user.uid;
+  }finally{
+    await deleteApp(secApp);
+  }
+}
+// eliminarCuentaAuthComoAdmin: para cuando crearCuentaComoAdmin ya creó la cuenta en Auth pero algo
+// después falló (p.ej. guardar su perfil en Firestore). Sin esto, esa cuenta queda huérfana: el
+// correo quedaría "ocupado" en Auth sin perfil en la app, y no habría forma de arreglarlo desde aquí.
+export async function eliminarCuentaAuthComoAdmin(correo,clave){
+  const secApp=initializeApp(firebaseConfig,'secundaria-'+Date.now());
+  try{
+    const secAuth=getAuth(secApp);
+    const cred=await signInWithEmailAndPassword(secAuth,correo,clave);
+    await cred.user.delete();
   }finally{
     await deleteApp(secApp);
   }
@@ -178,7 +198,7 @@ export function eliminar(col,item,texto,directo){
   deleteDoc(doc(db,col,item.id));
   const d=document.createElement('div');
   d.innerHTML='Eliminado <button class="sec">Deshacer</button>';
-  d.querySelector('button').onclick=()=>{guardar(col,item.id,item,false);d.remove()};
+  d.querySelector('button').onclick=()=>{const {id,...datos}=item;guardar(col,id,datos,false);d.remove()};
   $('#aviso').append(d);setTimeout(()=>d.remove(),6000);
 }
 

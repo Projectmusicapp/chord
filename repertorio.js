@@ -158,7 +158,7 @@ async function nuevo(f,tipo,nombre,evento){
   if(evento)guardar('eventos',evento,{repertorioId:r.id});
   pestana=d.tipo;rep={id:r.id,...d};editor();
 }
-function abrir(id){rep=structuredClone(R.find(x=>x.id===id));pestana=rep.tipo==='evento'?'evento':'misa';rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
+function abrir(id){const o=R.find(x=>x.id===id);if(!o)return;rep=structuredClone(o);pestana=rep.tipo==='evento'?'evento':'misa';rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
 function editor(){
   el.className='';
   el.innerHTML=`<div class="rcols"><section class="c2" id="izq"></section><section><div class="ch2 noprint"><h2>Vista previa</h2><div class="mb"><button class="ic" data-share aria-label="Compartir" title="Compartir">${ico(SHR,18)}</button><button class="ic" data-copy aria-label="Copiar texto" title="Copiar todo el texto">${ico(CPY,18)}</button><button class="ic" data-print aria-label="Descargar PDF" title="Descargar PDF">${ico(EXP,18)}</button></div></div><div class="hojap" id="hoja"></div></section></div>`;
@@ -293,7 +293,7 @@ function clic(e){
   else if(d.sesc){const s=sec(d.sesc);elegirEscala(s.escala,v=>{s.escala=v;ok()})}                // una escala por sección
   else if(d.sescq){sec(d.sescq).escala=null;ok()}
   else if(d.mescq!=null){rep.escala=null;ok()}
-  else if(d.del){const r=R.find(x=>x.id===d.del);eliminar('repertorios',r,'el repertorio "'+(r.nombre||'')+'"')}
+  else if(d.del){const r=R.find(x=>x.id===d.del);if(r)eliminar('repertorios',r,'el repertorio "'+(r.nombre||'')+'"')}
   else if(d.open)abrir(d.open);
   else if(d.back!=null){cerrarEq();flush();rep=null;lista()}
   else if(d.print!=null)imprimir();
