@@ -13,7 +13,7 @@ import {plano} from "./formato.js";
 const st=document.createElement('style');
 st.textContent=`.hojap{background:#fff;color:var(--tx-base);--azul:var(--azul-base);--azul-tx:var(--azul-base);--tx:var(--tx-base);--gris:var(--gris-base);--linea:var(--linea-base);--linea-2:var(--linea2-base);--oro-texto:var(--oro-texto-base);max-width:794px;padding:44px 52px;box-shadow:var(--sombra-2);border-radius:6px;min-height:520px;font-size:16px;line-height:1.35;margin:0 auto;overflow-x:auto}
 :root[data-modo=oscuro] .hojap{background:var(--hoja-pre);filter:invert(1) hue-rotate(180deg);box-shadow:none}
-:root[data-modo=oscuro] .hojap [style*="background-color"]{filter:invert(1) hue-rotate(180deg)}
+:root[data-modo=oscuro] .hojap [style*="background-color"]:not([style*="initial"]):not([style*="transparent"]):not([style*="rgba(0, 0, 0, 0)"]):not([style*="rgba(0,0,0,0)"]){filter:invert(1) hue-rotate(180deg)}
 @media print{:root[data-modo=oscuro] .hojap{background:#fff;filter:none}:root[data-modo=oscuro] .hojap [style*="background-color"]{filter:none}:root[data-modo=oscuro] body{background:#fff}}
 .rt{margin:0 0 4px;font-size:30px}.rf{color:var(--gris);margin-bottom:22px}.rf::first-letter{text-transform:uppercase}.blk{margin:0 0 18px}
 .lab{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--oro-texto);border-bottom:1px solid var(--linea);margin-bottom:6px;padding-bottom:3px}

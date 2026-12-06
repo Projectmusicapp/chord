@@ -54,7 +54,7 @@ html:has(#editor.ed),html:has(#editor.ed) body{overflow:hidden}
 @media(max-width:700px){.pg{padding:20px 14px 20px 44px;min-height:80vh}}
 .le{outline:none;min-height:400px}.ln{white-space:pre-wrap;min-height:1.35em}
 :root[data-modo=oscuro] .pg{background:linear-gradient(90deg,var(--pg-pre2) 0,var(--pg-pre2) 34px,var(--hoja-pre) 34px);filter:invert(1) hue-rotate(180deg);box-shadow:none}
-:root[data-modo=oscuro] .pg [style*="background-color"]{filter:invert(1) hue-rotate(180deg)}
+:root[data-modo=oscuro] .pg [style*="background-color"]:not([style*="initial"]):not([style*="transparent"]):not([style*="rgba(0, 0, 0, 0)"]):not([style*="rgba(0,0,0,0)"]){filter:invert(1) hue-rotate(180deg)}
 .ln [data-k]{font-weight:700;color:var(--acorde,#b3261e)}
 .fl{overflow-x:auto}.fl .ln{white-space:pre}
 .rib{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:6px}.rib .sp{width:1px;height:24px;background:var(--linea-2);margin:0 4px}
