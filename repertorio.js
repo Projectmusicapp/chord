@@ -164,8 +164,9 @@ async function nuevo(f,tipo,nombre,evento){
   if(evento)guardar('eventos',evento,{repertorioId:r.id});
   pestana=d.tipo;rep={id:r.id,...d};editor();
 }
-function abrir(id){const o=R.find(x=>x.id===id);if(o&&soloVer(o)){window.open(enlaceVer(id),'_blank','noopener');return}   // lo de la misión: solo ver, en la ventana Compartir
-  rep=structuredClone(R.find(x=>x.id===id));pestana=rep.tipo==='evento'?'evento':'misa';rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
+function abrir(id){const o=R.find(x=>x.id===id);if(!o)return;
+  if(soloVer(o)){window.open(enlaceVer(id),'_blank','noopener');return}   // lo de la misión: solo ver, en la ventana Compartir
+  rep=structuredClone(o);pestana=rep.tipo==='evento'?'evento':'misa';rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
 function editor(){
   el.className='';
   el.innerHTML=`<div class="rcols"><section class="c2" id="izq"></section><section><div class="ch2 noprint"><h2>Vista previa</h2><div class="mb"><button class="ic" data-share aria-label="Compartir" title="Compartir">${ico(SHR,18)}</button><button class="ic" data-copy aria-label="Copiar texto" title="Copiar todo el texto">${ico(CPY,18)}</button><button class="ic" data-print aria-label="Descargar PDF" title="Descargar PDF">${ico(EXP,18)}</button></div></div><div class="hojap" id="hoja"></div></section></div>`;

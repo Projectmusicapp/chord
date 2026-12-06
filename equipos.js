@@ -65,7 +65,9 @@ export function equipoDe(sel){
   const d=X.find(x=>x.id===sel.dia);if(!d)return null;
   const eqs=d.equipos||[];
   let q=eqs[sel.eq];
-  if(!q||(sel.nombre&&q.nombre!==sel.nombre))q=eqs.find(e=>e.nombre===sel.nombre)||q;   // si cambiaron el orden, se busca por nombre
+  // si lo de esa posición ya no es el mismo equipo (se reordenó, o se borró uno de antes), se busca por nombre;
+  // si tampoco aparece por nombre, el equipo elegido ya no existe (NO hay que quedarse con el que haya en esa posición)
+  if(!q||(sel.nombre&&q.nombre!==sel.nombre))q=sel.nombre?eqs.find(e=>e.nombre===sel.nombre)||null:q;
   if(!q)return null;
   return {dia:d.nombre,equipo:q.nombre,miembros:ordenar(q.miembros||[])};
 }

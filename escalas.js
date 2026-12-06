@@ -36,6 +36,13 @@ document.head.append(st);
 let P=[],X=[],el=null,edit=false,abre=null,man=null,perAbierto=true,busq='',abrePrev=null;
 
 const equipos=()=>['A','B','C','D'].map(x=>({nombre:'Equipo '+x,miembros:[]}));
+// quitarDeEquipos(pid): al eliminar una persona, la saca de los «miembros» de cualquier equipo que la tenga
+// (si no, el id queda huérfano en Firestore para siempre, aunque no cause errores porque el resto del código
+// ya filtra defensivamente los ids que no encuentra).
+const quitarDeEquipos=pid=>X.forEach(x=>{
+  if(!x.equipos.some(q=>(q.miembros||[]).includes(pid)))return;
+  guardar('escalas',x.id,{equipos:x.equipos.map(q=>(q.miembros||[]).includes(pid)?{...q,miembros:q.miembros.filter(m=>m!==pid)}:q)});
+});
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();   // para buscar sin importar tildes ni mayúsculas
 const ini=n=>(n||'').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 
@@ -167,7 +174,7 @@ function gestionar(){
     const t=e.target.closest('button');if(!t)return;
     if(t.dataset.cx!=null)man.remove();
     else if(t.id==='ma')addPersona();
-    else if(t.dataset.px){const p=P.find(x=>x.id===t.dataset.px);if(p)eliminar('personas',p,'a "'+p.nombre+'"')}
+    else if(t.dataset.px){const p=P.find(x=>x.id===t.dataset.px);if(p){quitarDeEquipos(p.id);eliminar('personas',p,'a "'+p.nombre+'"')}}
   };
   man.onchange=e=>{
     const t=e.target,d=t.dataset;

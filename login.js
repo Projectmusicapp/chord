@@ -3,6 +3,7 @@ import {aplicarTema,establecerSesion,alCambiarAuth,iniciarSesionAuth,cerrarSesio
 import {montarMenuUsuario,montarMenuInvitado,cargado,sinCuentas,misionesDisponibles,crearPrimerAdmin,autorregistrar} from "./usuarios.js";
 import {selectorBandera,activarSelectores} from "./misiones.js";
 import {svgI as svg} from "./formato.js";
+import {montarInstalar} from "./instalar.js";
 
 const NOTA='<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>';
 // Recarga la página después de salir: así no queda nada de la sesión anterior pegado en
@@ -82,9 +83,11 @@ function abrirLogin(destino) {
       <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
       <p class="error" role="alert" hidden></p>
       <button type="submit">Entrar</button>
-      <p class="ayuda" style="margin-top:14px">¿No tienes cuenta? <button type="button" class="lnk" id="irRegistro">Crear cuenta</button></p>`);
+      <p class="ayuda" style="margin-top:14px">¿No tienes cuenta? <button type="button" class="lnk" id="irRegistro">Crear cuenta</button></p>
+      <div id="instalarApp"></div>`);
     const f = z.querySelector('form');
     f.correo.focus();
+    montarInstalar(z.querySelector('#instalarApp'));
     const err = t => { const p = f.querySelector('.error'); p.textContent = t || 'Correo o contraseña incorrectos. Revisa los datos e inténtalo otra vez.'; p.hidden = false };
     f.onsubmit = async e => {
       e.preventDefault();
@@ -221,12 +224,13 @@ async function iniciarVer() {
   addEventListener('hashchange', () => { if (!location.hash.startsWith('#ver/')) location.reload(); });
 }
 
-let appIniciada = false, dejarDeEscuchar = null;
+let appIniciada = false, dejarDeEscuchar = null, esperaMax = null;
 
 function escucharAuth() {
   alCambiarAuth(async user => {
     if (user && invitadoActivo) { if (!enRegistro) recargarConSesion(); return }   // inició sesión desde la ventana: se recarga y queda en la misma pantalla
     if (dejarDeEscuchar) { dejarDeEscuchar(); dejarDeEscuchar = null }
+    if (esperaMax) { clearTimeout(esperaMax); esperaMax = null }   // si no, un timer de una entrada anterior puede disparar durante esta
     appIniciada = false;
     if (!user) {
       establecerSesion(null);
@@ -234,17 +238,18 @@ function escucharAuth() {
       if (sinCuentas()) mostrarPrimerAdmin(); else iniciarInvitado();   // sin sesión: se entra directo a Canciones (ya no se pide login)
       return;
     }
-    const esperaMax = setTimeout(() => {
+    esperaMax = setTimeout(() => {
       if (!appIniciada) {
         document.body.classList.add('sin-sesion');
         const app = document.getElementById('app');
-        app.innerHTML = marco(`<h1>No encontramos tu cuenta</h1><p class="ayuda">Puede que un Administrador la haya eliminado. Contáctalo, o intenta salir y entrar de nuevo.</p><button type="button" id="salirSinCuenta">Salir</button>`);
+        app.innerHTML = marco(`<h1>Esto está tardando más de lo normal</h1><p class="ayuda">Puede ser tu conexión. Si el problema sigue, puede que un Administrador haya eliminado tu cuenta: contáctalo.</p><button type="button" id="reintentarSinCuenta">Reintentar</button><button type="button" class="lnk" id="salirSinCuenta">Salir</button>`);
+        app.querySelector('#reintentarSinCuenta').onclick = () => location.reload();
         app.querySelector('#salirSinCuenta').onclick = () => salir();
       }
     }, 6000);
     dejarDeEscuchar = escucharDoc('usuarios', user.uid, datos => {
       if (!datos) return;   // aún se está creando (justo después de registrarse) o ya no existe
-      clearTimeout(esperaMax);
+      if (esperaMax) { clearTimeout(esperaMax); esperaMax = null }
       if (datos.activo === false) { salir(); return }
       establecerSesion({ id: user.uid, correo: user.email, emailVerified: user.emailVerified, ...datos });
       if (appIniciada) return;   // ya está dentro de la app; esto solo refresca la sesión (p.ej. le cambiaron el rol)
