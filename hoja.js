@@ -14,6 +14,15 @@ const st=document.createElement('style');
 st.textContent=`.hojap{background:#fff;color:var(--tx-base);--azul:var(--azul-base);--azul-tx:var(--azul-base);--tx:var(--tx-base);--gris:var(--gris-base);--linea:var(--linea-base);--linea-2:var(--linea2-base);--oro-texto:var(--oro-texto-base);max-width:794px;padding:44px 52px;box-shadow:var(--sombra-2);border-radius:6px;min-height:520px;font-size:16px;line-height:1.35;margin:0 auto;overflow-x:auto}
 :root[data-modo=oscuro] .hojap{background:var(--hoja-pre);filter:invert(1) hue-rotate(180deg);box-shadow:none}
 :root[data-modo=oscuro] .hojap [style*="background-color"]{filter:invert(1) hue-rotate(180deg)}
+/* Botones «Tono» y «Escala» (ver.js) viven dentro de la hoja: en modo oscuro necesitan sus colores de papel blanco (claros) para que el filtro los deje oscuros como el resto de la interfaz.
+   Son los valores del modo claro de cada color de tema (estilos.css); sin esto tomaban el valor oscuro del tema y el filtro los volvía casi blancos. */
+:root[data-modo=oscuro] .hojap{--oro:#C58A2B;--oro-claro:#F6EBD5;--oro-borde:#E6CF9E}
+:root[data-modo=oscuro][data-color=verde] .hojap{--oro:#E07A5F;--oro-claro:#F6E0DA;--oro-borde:#E4BAAF}
+:root[data-modo=oscuro][data-color=turquesa] .hojap{--oro:#F2A541;--oro-claro:#F6EADA;--oro-borde:#E4CDAF}
+:root[data-modo=oscuro][data-color=morado] .hojap{--oro:#E3B341;--oro-claro:#F6EEDA;--oro-borde:#E4D4AF}
+:root[data-modo=oscuro][data-color=vino] .hojap{--oro:#E8A98A;--oro-claro:#F6E3DA;--oro-borde:#E4C0AF}
+:root[data-modo=oscuro][data-color=naranja] .hojap{--oro:#4FB3BF;--oro-claro:#DAF3F6;--oro-borde:#AFDEE4}
+:root[data-modo=oscuro][data-color=grafito] .hojap{--oro:#3DBFB0;--oro-claro:#DAF6F3;--oro-borde:#AFE4DE}
 @media print{:root[data-modo=oscuro] .hojap{background:#fff;filter:none}:root[data-modo=oscuro] .hojap [style*="background-color"]{filter:none}:root[data-modo=oscuro] body{background:#fff}}
 .rt{margin:0 0 4px;font-size:30px}.rf{color:var(--gris);margin-bottom:22px}.rf::first-letter{text-transform:uppercase}.blk{margin:0 0 18px}
 .lab{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--oro-texto);border-bottom:1px solid var(--linea);margin-bottom:6px;padding-bottom:3px}
@@ -76,4 +85,3 @@ export function cancion(c,ac,o={}){
   if(ac&&c.final!=null&&String(c.final).trim())h+=blq('Final',c.final,'final');
   return h+'</div>';
 }
-
