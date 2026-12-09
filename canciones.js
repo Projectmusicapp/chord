@@ -61,6 +61,9 @@ hoja.textContent=`.lst{display:grid;gap:8px}
 .dentro{outline:3px dashed var(--oro);outline-offset:-3px;border-radius:var(--r-m)}
 .carps{margin-bottom:12px}
 .mvl{display:grid;gap:6px;margin-top:6px}.mvl button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left}.mvl button.on{background:var(--azul);color:#fff}
+.nota-int{background:var(--oro-claro);border:1px solid var(--linea-2);border-left:4px solid var(--oro);border-radius:var(--r-m);padding:10px 14px;margin:0 0 14px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.nota-int b{display:block;font-size:12.5px;color:var(--oro-texto);margin-bottom:2px}
+.nota-int p{margin:0;font-size:14px;color:var(--tx);white-space:pre-wrap;word-break:break-word}
 @media(min-width:761px){.vmenu{width:204px;padding:10px;margin-top:4px}.vt{font-size:12px;margin:8px 0 4px}.vseg button{min-height:26px;font-size:12px;padding:3px 4px}.vchk{font-size:12.5px;margin-top:10px}}
 @media(max-width:760px){#canc .buscar{flex:1 1 0;max-width:none}#canc .barra .tbtn{padding:0;width:34px}#canc .barra .tbtn .tt{display:none}.vmenu{width:min(248px,calc(100vw - 28px))}}`;
 document.head.append(hoja);
@@ -96,7 +99,7 @@ let destino=null;          // dónde se va a soltar
 
 // ---------------------------------------------------------------------
 // ICONOS propios de esta pantalla y ayudas para CARPETAS
-//  Las carpetas viven dentro del álbum:  álbum.carpetas = [{id,nombre}]
+//  Las carpetas viven dentro del álbum:  álbum.carpetas = [{id,nombre,notaInterna?}]
 //  y cada canción guarda  carpetaId  (vacío = en la raíz del álbum).
 // ---------------------------------------------------------------------
 const ico=(p,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -109,6 +112,7 @@ const I_COPIAR='<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H
 const carpetasDe=a=>Array.isArray(a&&a.carpetas)?a.carpetas.filter(c=>c&&c.id):[];
 const carDe=(c,alb)=>carpetasDe(alb).some(x=>x.id===c.carpetaId)?c.carpetaId:'';   // carpeta válida de una canción ('' = raíz)
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const puedeComentarInterno=()=>esNivelAdmin();
 
 // ---------------------------------------------------------------------
 // 3. ORDEN
@@ -140,20 +144,6 @@ function listaDelContenedor(cont){
   return ordenar(E.canciones.filter(c=>c.albumId===idAlbum&&carDe(c,alb)===idCar),'manual',c=>c.titulo);
 }
 
-// moverUno: sube (-1) o baja (+1) un elemento una posición.
-function moverUno(tipo,id,cont,paso){
-  if(tipo==='carpeta'){                                              // las carpetas se ordenan dentro del álbum (cont = 'car:idAlbum')
-    const a=E.albumes.find(x=>x.id===cont.slice(4));if(!a)return;
-    const l=[...carpetasDe(a)],i=l.findIndex(x=>x.id===id),j=i+paso;
-    if(i<0||j<0||j>=l.length)return;
-    [l[i],l[j]]=[l[j],l[i]];guardar('albumes',a.id,{carpetas:l});return;
-  }
-  const lista=listaDelContenedor(cont),i=lista.findIndex(x=>x.id===id),j=i+paso;
-  if(i<0||j<0||j>=lista.length)return;
-  const nueva=[...lista];[nueva[i],nueva[j]]=[nueva[j],nueva[i]];
-  guardarOrden(tipo==='album'?'albumes':'canciones',nueva);
-}
-
 // ---------------------------------------------------------------------
 // 4. AGRUPAR POR ARTISTA
 // ---------------------------------------------------------------------
@@ -182,22 +172,22 @@ function gruposDeAlbumes(){
 const fotoDe=alb=>alb&&alb.foto?`style="background-image:url(${alb.foto})"`:'';
 
 // menuDe: el menú ⋮ de cada álbum, carpeta o canción.
-function menuDe(tipo,o,cont,manual,titulo,editable,ocultarBtn){
+function menuDe(tipo,o,cont,titulo,editable,ocultarBtn){
   const datos=`data-tipo="${tipo}" data-id="${o.id}" data-cont="${esc(cont)}"`;
   const boton=(acc,texto,clase='')=>`<button class="${clase}" data-acc="${acc}" ${datos}>${texto}</button>`;
   const albDe=tipo==='cancion'?E.albumes.find(a=>a.id===o.albumId):null;
   const copiar=tipo==='cancion'?boton('copiar',ico(I_COPIAR,16)+' Copiar letra'):'';
+  const comentario=puedeComentarInterno()?boton('comentario',ic('edt',16)+' Comentario interno'):'';
   const deAlbum=editable&&tipo==='album'?boton('nombre','Editar nombre')+boton('artista','Editar artista')+boton('foto','Editar foto del \u00e1lbum'):(editable&&tipo==='carpeta'?boton('nombre','Editar nombre'):'');
   const aCarpeta=editable&&tipo==='cancion'&&(carpetasDe(albDe).length||o.carpetaId)?boton('carpeta',ico(I_CARPETA,16)+' Mover a carpeta'):'';
-  const mover=editable&&manual?boton('atras','Mover atr\u00e1s')+boton('adelante','Mover adelante'):'';
   const ocultar=ocultarBtn?boton('ocultar',o.oculto?'Mostrar a todos':'Ocultar de los dem\u00e1s'):'';
   const elim=editable?boton('eliminar',ic('trs',16)+' Eliminar','rojo'):'';
-  if(!copiar&&!deAlbum&&!aCarpeta&&!mover&&!ocultar&&!elim)return '';
-  return `<details><summary aria-label="Opciones de \u00ab${esc(titulo)}\u00bb" title="Opciones">&#8942;</summary><div>${copiar}${deAlbum}${ocultar}${aCarpeta}${mover}${elim}</div></details>`;
+  if(!copiar&&!comentario&&!deAlbum&&!aCarpeta&&!ocultar&&!elim)return '';
+  return `<details><summary aria-label="Opciones de \u00ab${esc(titulo)}\u00bb" title="Opciones">&#8942;</summary><div>${copiar}${comentario}${deAlbum}${ocultar}${aCarpeta}${elim}</div></details>`;
 }
 
 // item: dibuja UN álbum o UNA canción (como tarjeta o como fila, según la vista).
-function item(tipo,o,cont,arrastrable,mueveOrden=arrastrable){
+function item(tipo,o,cont,arrastrable){
   const esAlbum=tipo==='album',alb=esAlbum?o:E.albumes.find(a=>a.id===o.albumId);
   const titulo=esAlbum?o.nombre:o.titulo,lista=PREF.vista==='lista';
   const editable=puedeEditarAlbum(alb),puedeArrastrar=arrastrable&&editable;
@@ -206,7 +196,7 @@ function item(tipo,o,cont,arrastrable,mueveOrden=arrastrable){
   const n=esAlbum?E.canciones.filter(c=>c.albumId===o.id).length:0;
   const detalle=esAlbum?`<small>${n} ${n===1?'canci\u00f3n':'canciones'}</small>`:(cont==='busqueda'&&alb?`<small>${esc(alb.nombre)}</small>`:'');
   const datos=`data-tipo="${tipo}" data-id="${o.id}" data-cont="${esc(cont)}" ${puedeArrastrar?'draggable="true"':''} role="button" tabindex="0"`;
-  const menu=menuDe(tipo,o,cont,mueveOrden,titulo,editable,ocultarBtn);
+  const menu=menuDe(tipo,o,cont,titulo,editable,ocultarBtn);
   const oc=esAlbum&&o.oculto?` <small style="color:var(--rojo)">(oculto)</small>`:'';
   if(lista)return `<div class="fila2" ${datos}><div class="mini" ${fotoDe(alb)}>${icono}</div><b>${esc(titulo)}${oc}${detalle}</b>${menu}</div>`;
   return `<div class="card" ${datos}><div class="foto" ${fotoDe(alb)}>${icono}</div><b>${esc(titulo)}${oc}</b>${detalle}${menu}</div>`;
@@ -231,10 +221,19 @@ function htmlCarpeta(alb,c,edita){
   const lista=PREF.vista==='lista',n=E.canciones.filter(x=>x.albumId===alb.id&&x.carpetaId===c.id).length;
   const manual=PREF.ordenCanciones==='manual',arr=edita&&manual?'draggable="true"':'';
   const datos=`data-tipo="carpeta" data-id="${esc(c.id)}" data-cont="car:${esc(alb.id)}" ${arr} role="button" tabindex="0"`;
-  const menu=menuDe('carpeta',c,'car:'+alb.id,manual,c.nombre,edita,false);
+  const menu=menuDe('carpeta',c,'car:'+alb.id,c.nombre,edita,false);
   const det=`<small>${n} ${n===1?'canci\u00f3n':'canciones'}</small>`;
   if(lista)return `<div class="fila2" ${datos}><div class="mini carp">${ico(I_CARPETA,22)}</div><b>${esc(c.nombre)}${det}</b>${menu}</div>`;
   return `<div class="card" ${datos}><div class="foto carp">${ico(I_CARPETA,40)}</div><b>${esc(c.nombre)}</b>${det}${menu}</div>`;
+}
+
+// htmlComentarioAlbum: bloque visible solo para admin / editor-admin al abrir un álbum (o carpeta).
+function htmlComentarioAlbum(alb,car){
+  if(!puedeComentarInterno()||!alb)return '';
+  const obj=car||alb,texto=(obj.notaInterna||'').trim();
+  const tipo=car?'carpeta':'album',id=car?car.id:alb.id,cont=car?('car:'+alb.id):('alb:'+artistaDe(alb));
+  const etiqueta=car?`Comentario interno · Carpeta «${esc(car.nombre)}»`:`Comentario interno · Álbum «${esc(alb.nombre)}»`;
+  return `<div class="nota-int"><div><b>${etiqueta}</b><p>${texto?esc(texto):'Sin comentario todavía.'}</p></div><button type="button" class="sec" data-acc="comentario" data-tipo="${tipo}" data-id="${esc(id)}" data-cont="${esc(cont)}">${texto?'Editar':'Añadir'}</button></div>`;
 }
 
 // htmlAlbum: las carpetas y canciones de un álbum abierto (o de una de sus carpetas).
@@ -246,10 +245,11 @@ function htmlAlbum(alb){
   let carpetas=[...carps];
   if(PREF.ordenCanciones==='az')carpetas.sort((a,b)=>alfa(a.nombre,b.nombre));else if(PREF.ordenCanciones==='za')carpetas.sort((a,b)=>alfa(b.nombre,a.nombre));
   const cab=`<div class="ruta"><button class="sec" data-volver>${ic('lft',16)} ${car?esc(alb.nombre):'\u00c1lbumes'}</button><div><h2>${esc(car?car.nombre:alb.nombre)}</h2>${car?`<small>${esc(alb.nombre)}</small>`:(artistaDe(alb)?`<small>${esc(artistaDe(alb))}</small>`:'')}</div></div>`;
+  const nota=htmlComentarioAlbum(alb,car);
   const cont='can:'+alb.id+'|'+(car?car.id:'');
-  const filas=canciones.map(c=>item('cancion',c,cont,manual||carps.length>0,manual)).join('')+(car?'':carpetas.map(c=>htmlCarpeta(alb,c,edita)).join(''));   // canciones primero, carpetas al final, todo junto
+  const filas=canciones.map(c=>item('cancion',c,cont,manual||carps.length>0)).join('')+(car?'':carpetas.map(c=>htmlCarpeta(alb,c,edita)).join(''));   // canciones primero, carpetas al final, todo junto
   const cuerpo=filas?`<div class="${claseLista(true)}">${filas}</div>`:`<p class="vacio">${car?'Esta carpeta a\u00fan no tiene canciones.':'Este \u00e1lbum a\u00fan no tiene canciones.'}</p>`;
-  return cab+cuerpo;
+  return cab+nota+cuerpo;
 }
 
 // coincide: ¿esta canción coincide con lo que escribiste en el buscador?
@@ -384,7 +384,7 @@ function alHacerClic(e){
   const grupo=t.closest('[data-grupo]');                               // plegar o desplegar un artista
   if(grupo){const k=grupo.dataset.grupo,i=PREF.plegados.indexOf(k);if(i>=0)PREF.plegados.splice(i,1);else PREF.plegados.push(k);guardarPreferencias();return pintarContenido()}
   if(t.closest('[data-volver]')){if(carpetaAbierta)carpetaAbierta=null;else albumAbierto=null;return pintarContenido()}
-  const accion=t.closest('[data-acc]');                                // botones del menú ⋮
+  const accion=t.closest('[data-acc]');                                // botones del menú ⋮ y del bloque de comentario
   if(accion){const d=accion.dataset;hacer(d.acc,d.tipo,d.id,d.cont);const det=accion.closest('details');if(det)det.removeAttribute('open');return}
   if(t.closest('summary'))return;                                      // abrir el menú ⋮ no abre el elemento
   const it=t.closest('[data-tipo][data-id]');                          // clic en un álbum o canción
@@ -397,13 +397,40 @@ function alHacerClic(e){
   }
 }
 
-// hacer: ejecuta una acción del menú ⋮.
+function editarComentario(tipo,id,cont){
+  if(!puedeComentarInterno())return;
+  if(tipo==='carpeta'){
+    const albId=cont&&cont.startsWith('car:')?cont.slice(4):albumAbierto;
+    const a=E.albumes.find(x=>x.id===albId);if(!a)return;
+    const carps=carpetasDe(a),c=carps.find(x=>x.id===id);if(!c)return;
+    return formularioComentario('Comentario de carpeta · '+c.nombre,c.notaInterna||'',txt=>{
+      guardar('albumes',a.id,{carpetas:carps.map(x=>x.id===id?{...x,notaInterna:txt||null}:x)});
+      aviso('Comentario guardado.');
+    });
+  }
+  if(tipo==='album'){
+    const alb=E.albumes.find(a=>a.id===id);if(!alb)return;
+    return formularioComentario('Comentario de \u00e1lbum · '+alb.nombre,alb.notaInterna||'',txt=>{
+      guardar('albumes',alb.id,{notaInterna:txt||null});
+      aviso('Comentario guardado.');
+    });
+  }
+  if(tipo==='cancion'){
+    const can=E.canciones.find(c=>c.id===id);if(!can)return;
+    return formularioComentario('Comentario de canci\u00f3n · '+can.titulo,can.notaInterna||'',txt=>{
+      guardar('canciones',can.id,{notaInterna:txt||null});
+      aviso('Comentario guardado.');
+    });
+  }
+}
+
+// hacer: ejecuta una acción del menú ⋮ o del comentario interno.
 function hacer(acc,tipo,id,cont){
+  if(acc==='comentario')return editarComentario(tipo,id,cont);
   if(tipo==='carpeta'){                                            // acciones de una carpeta
     const a=E.albumes.find(x=>x.id===albumAbierto);if(!a)return;
     const carps=carpetasDe(a),c=carps.find(x=>x.id===id);if(!c)return;
     if(acc==='nombre')formulario('Editar nombre de la carpeta',[{id:'nombre',etiqueta:'Nombre',valor:c.nombre}],v=>{if(v.nombre)guardar('albumes',a.id,{carpetas:carps.map(x=>x.id===id?{...x,nombre:v.nombre}:x)})});
-    else if(acc==='atras'||acc==='adelante')moverUno('carpeta',id,cont,acc==='atras'?-1:1);
     else if(acc==='eliminar'){
       if(E.canciones.some(x=>x.albumId===a.id&&x.carpetaId===id))return alert('Primero mueve o elimina las canciones de esta carpeta.');
       if(confirm('\u00bfEliminar la carpeta "'+c.nombre+'"?'))guardar('albumes',a.id,{carpetas:carps.filter(x=>x.id!==id)});
@@ -423,7 +450,6 @@ function hacer(acc,tipo,id,cont){
   else if(acc==='nombre')formulario('Editar nombre del \u00e1lbum',[{id:'nombre',etiqueta:'Nombre',valor:alb.nombre}],v=>{if(v.nombre)guardar('albumes',alb.id,{nombre:v.nombre})});
   else if(acc==='artista')formulario('Artista del \u00e1lbum',[{id:'artista',etiqueta:'Artista (vac\u00edo = sin artista)',valor:artistaDe(alb),lista:listaDeArtistas()}],v=>guardar('albumes',alb.id,{artista:v.artista}));
   else if(acc==='foto'){fotoPara=alb.id;$('#ff').click()}
-  else if(acc==='atras'||acc==='adelante')moverUno(tipo,id,cont,acc==='atras'?-1:1);
   else if(acc==='eliminar'){
     if(tipo==='album'){
       if(E.canciones.some(c=>c.albumId===alb.id))return alert('Primero mueve o elimina las canciones de este \u00e1lbum.');
@@ -509,6 +535,15 @@ function formulario(titulo,campos,alAceptar){
   o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cx!=null)o.remove();else if(b.id==='ok')aceptar()};
   o.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();aceptar()}};
   const primero=$('input',o);if(primero){primero.focus();primero.select()}
+}
+
+function formularioComentario(titulo,valorActual,alGuardar){
+  const o=modal(`<div class="mh"><h2>${esc(titulo)}</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div>`
+    +`<label class="fl2" style="margin-bottom:12px">Comentario interno (solo admin y editor-admin)<textarea id="f_nota" rows="4" style="width:100%;resize:vertical" placeholder="Ej. Faltan acordes en el coro, revisar tono...">${esc(valorActual||'')}</textarea></label>`
+    +'<div class="barra" style="justify-content:flex-end;margin:6px 0 0"><button class="sec" data-cx>Cancelar</button><button id="ok">Guardar</button></div>');
+  const aceptar=()=>{const txt=$('#f_nota',o).value.trim();o.remove();alGuardar(txt)};
+  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cx!=null)o.remove();else if(b.id==='ok')aceptar()};
+  const ta=$('#f_nota',o);if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}
 }
 
 // ---------------------------------------------------------------------
