@@ -191,6 +191,8 @@ function pedirNombre(titulo,valor,alAceptar){
   o.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ir()}};
   const i=$('#cn',o);i.focus();i.select();
 }
+// errCar: si Firebase no deja guardar una carpeta (lo más común: falta la regla de la colección «carpetas»), se avisa con el motivo real
+const errCar=e=>{console.error('Carpetas:',e);const c=e&&(e.code||e.message)||'error';aviso(c==='permission-denied'||/permission/i.test(String(c))?'Firebase no deja guardar carpetas: falta la regla de la colecci\u00f3n \u00abcarpetas\u00bb en las reglas de Firestore.':'No se pudo guardar la carpeta ('+c+').')};
 function nuevaCarpeta(){                                     // botón «Nueva carpeta»: se crea en la pestaña y en la carpeta donde estás
   const p=carpetaAbierta?CA.find(c=>c.id===carpetaAbierta):null;
   if(p&&!carEditable(p))return aviso('No puedes crear carpetas aqu\u00ed.');
@@ -198,13 +200,13 @@ function nuevaCarpeta(){                                     // botón «Nueva c
   pedirNombre('Nueva carpeta','',nombre=>{
     const d={nombre,seccion:pestana,padreId:p?p.id:null};
     if(esDeUsuario()||pestana==='milista'){d.privado=true;d.duenoId=yo()}
-    crear('carpetas',d);
+    crear('carpetas',d).catch(errCar);
   });
 }
 function accionCarpeta(a,id){
   const c=CA.find(x=>x.id===id);if(!c)return;
-  if(a==='nombre'){if(carEditable(c))pedirNombre('Editar nombre de la carpeta',c.nombre,v=>guardar('carpetas',c.id,{nombre:v}))}
-  else if(a==='ocultar'){if(puedeOcultar()&&!c.privado)guardar('carpetas',c.id,{oculto:!c.oculto})}
+  if(a==='nombre'){if(carEditable(c))pedirNombre('Editar nombre de la carpeta',c.nombre,v=>guardar('carpetas',c.id,{nombre:v}).catch(errCar))}
+  else if(a==='ocultar'){if(puedeOcultar()&&!c.privado)guardar('carpetas',c.id,{oculto:!c.oculto}).catch(errCar)}
   else if(a==='mover'){if(carEditable(c))moverCarpeta(c)}
   else if(a==='eliminar'){if(carEditable(c))borrarCarpeta(c)}
 }
@@ -214,7 +216,7 @@ function moverCarpeta(c){
     const aqui=(c.padreId||null)===(f?f.id:null),libre=!aqui&&!(f&&malas.has(f.id))&&(f?prof(f):0)+altura(c)<=MAX_PROF;
     return `<button class="fila" data-mv="${f?f.id:''}" ${libre?'':'disabled'} style="padding-left:${12+nivel*18}px">${f?esc(f.nombre||'Sin nombre'):'Sin carpeta'}${aqui?' (aqu\u00ed)':''}</button>`}).join('');
   const o=modal(`<div class="mh"><h2>Mover a carpeta</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div><div class="lista2">${filas}</div>`);
-  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cx!=null)o.remove();else if(b.dataset.mv!==undefined){guardar('carpetas',c.id,{padreId:b.dataset.mv||null});o.remove()}};
+  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cx!=null)o.remove();else if(b.dataset.mv!==undefined){guardar('carpetas',c.id,{padreId:b.dataset.mv||null}).catch(errCar);o.remove()}};
 }
 function borrarCarpeta(c){                                   // se borra la carpeta CON todo lo que lleva dentro (subcarpetas y repertorios)
   const ids=new Set([c.id,...descendientes(c.id)]),reps=RL.filter(r=>ids.has(r.carpetaId)),cars=CA.filter(x=>ids.has(x.id));
@@ -239,7 +241,7 @@ function puedeSoltar(id){                                    // id = carpeta des
 const destinoDnd=e=>{const d=arr&&e.target.closest&&e.target.closest('[data-carp],[data-mig]');if(!d)return null;const id=d.dataset.carp!==undefined?d.dataset.carp:d.dataset.mig;return puedeSoltar(id)?{d,id}:null};
 function dndInicio(e){const t=e.target.closest&&e.target.closest('[data-dnd]');if(!t)return;arr={t:t.dataset.dnd,id:t.dataset.id};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',t.dataset.id);setTimeout(()=>t.classList.add('arrastrando'),0)}
 function dndSobre(e){if(!arr)return;quitaMarcas();const m=destinoDnd(e);if(m){e.preventDefault();m.d.classList.add('dentro')}}
-function dndSoltar(e){const m=destinoDnd(e);if(m){e.preventDefault();if(arr.t==='rep')guardar('repertorios',arr.id,{carpetaId:m.id||null});else guardar('carpetas',arr.id,{padreId:m.id||null})}dndFin()}
+function dndSoltar(e){const m=destinoDnd(e);if(m){e.preventDefault();if(arr.t==='rep')guardar('repertorios',arr.id,{carpetaId:m.id||null});else guardar('carpetas',arr.id,{padreId:m.id||null}).catch(errCar)}dndFin()}
 function dndFin(){quitaMarcas();document.querySelectorAll('[data-vista=repertorio] .arrastrando').forEach(x=>x.classList.remove('arrastrando'));arr=null}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-vista=repertorio] details'))document.querySelectorAll('[data-vista=repertorio] details[open]').forEach(d=>d.removeAttribute('open'))},true);   // los men\u00fas ⋮ se cierran al tocar fuera
 
