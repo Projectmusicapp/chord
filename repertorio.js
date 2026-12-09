@@ -1,5 +1,5 @@
 // ===== PANTALLA: REPERTORIO (misa y evento, vista previa y PDF) =====
-import {$,esc,guardar,crear,eliminar,vistas,ic,modal,aviso,sesion,nivelActivo} from "./base.js";
+import {$,esc,guardar,crear,eliminar,eliminarVarios,vistas,ic,modal,aviso,sesion,nivelActivo} from "./base.js";
 import {MOM,MES,fechaLarga,cancion,textosDespues,esPeticiones,lineasTx,lineasTxHtml,fcss,OKC} from "./hoja.js";
 import {FIJAS,PROPOR,colorOk,CT,svgI as ico} from "./formato.js";
 import {elegirEscala,textoEquipo,equipoDe,alCambiarEquipos} from "./equipos.js";
@@ -57,6 +57,16 @@ st.textContent=`[data-vista=repertorio] .rcols{display:grid;grid-template-column
 .tbx button.sw{width:22px;min-width:22px;height:22px;padding:0;border-radius:50%;border:2px solid var(--blanco);box-shadow:0 0 0 1px var(--linea-2)}
 .tbx .sp{flex:none;width:1px;height:22px;background:var(--linea)}
 .tbx .cs{display:none;flex:none;gap:6px;align-items:center}.tbx.col .cs{display:flex}
+/* CARPETAS */
+.rtabs [data-ncar]{width:40px;padding:0}
+.carpi{flex:none;display:grid;place-items:center;color:var(--azul-tx);min-height:44px}.ml-card .carpi{width:44px;height:44px;border-radius:var(--r-m);background:var(--capa)}
+.rcard details{top:50%;transform:translateY(-50%)}
+.mig{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 0 12px;font-size:14px;font-weight:700}
+.mig button{display:inline-flex;align-items:center;gap:5px;background:transparent;color:var(--azul-tx);min-height:32px;padding:2px 9px;border-radius:8px}.mig button:hover{background:var(--capa);filter:none}
+.mig .sep{color:var(--gris);font-weight:500}.mig b{padding:2px 9px;color:var(--tx)}
+[data-vista=repertorio] [data-dnd]{cursor:grab}.arrastrando{opacity:.45}
+[data-vista=repertorio] .dentro{outline:2px dashed var(--oro-borde);outline-offset:-2px;background:var(--oro-claro)}
+.fila:disabled{opacity:.45;cursor:default}
 @media(max-width:960px){[data-vista=repertorio] .rcols{grid-template-columns:minmax(0,1fr)}.hojap{padding:24px 20px;min-height:300px}}
 @media print{header,#aviso,#izq,.eqpop,.noprint,.mo,.falta,.blk:has(.falta){display:none!important}main{padding:0;max-width:none}.rcols{display:block!important}.hojap{box-shadow:none;padding:0}.txed[data-vacio]{display:none!important}.txed [data-ph]:empty{display:none}.txed [contenteditable]:hover,.txed [contenteditable]:focus{background:none}
 @page{size:A4;margin:14mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
@@ -93,7 +103,7 @@ alCambiarEquipos(()=>{if(el&&rep){pizq();pder()}});
 // Los datos (ya filtrados por misión, ver estado.js) se leen de ahí en vez de escucharlos por
 // cuenta propia: antes esto leía canciones/álbumes SIN filtrar por misión (mismo tipo de bug
 // que se corrigió en escalas.js), y encima los leía de nuevo aunque ya los tuviera estado.js.
-alCambiar(()=>{C=E.canciones;T=E.etiquetas;A=E.albumes;if(RL!==E.repertorios){RL=E.repertorios;ov={}}R=RL.filter(visibleRep);ref()});   // «ov» solo se limpia cuando lo que cambió fue de verdad «repertorios»
+alCambiar(()=>{CA=E.carpetas||[];C=E.canciones;T=E.etiquetas;A=E.albumes;if(RL!==E.repertorios){RL=E.repertorios;ov={}}R=RL.filter(visibleRep);ref()});   // «ov» solo se limpia cuando lo que cambió fue de verdad «repertorios»
 const rand=()=>Math.random().toString(36).slice(2,8);
 const sec=id=>rep.secciones.find(s=>s.id===id);
 // ===== CHIGO · Etiquetas separadas en «Misas» y «Otros» (ver etiquetas.js) =====
@@ -126,8 +136,115 @@ const azar=(l,u)=>{const d=l.filter(c=>!u.includes(c.id)),b=d.length?d:l;return 
 const guarda=()=>{clearTimeout(tm);tm=setTimeout(flush,300)};
 function flush(){clearTimeout(tm);tm=null;if(rep){const {id,...d}=rep;guardar('repertorios',id,d,false)}}
 
+// =====================================================================
+//  CARPETAS de Repertorio (hasta 3 niveles) — colección «carpetas»
+//    {nombre, padreId (null = fuera de toda carpeta), seccion: 'misa'|'evento'|'milista', oculto, privado, duenoId}
+//  Cada repertorio (o «Mi lista») guarda  carpetaId  (vacío = fuera de carpetas).
+//  Cada pestaña (Misas, Eventos, Mi lista) tiene sus propias carpetas.
+//  Se mueven con: arrastrar y soltar, «Mover a carpeta» (menú ⋮ de la carpeta) y el selector «Carpeta» dentro del repertorio.
+// =====================================================================
+const MAX_PROF=3;
+const I_CARPETA='<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>';
+const I_CARPETA_MAS=I_CARPETA+'<path d="M12 10.5v5M9.5 13h5"/>';
+let CA=[],carpetaAbierta=null;          // CA: carpetas (ya filtradas por misión y ocultas, ver estado.js) · carpetaAbierta: la que se está viendo en la lista (null = fuera de carpetas)
+const visibleCar=c=>c.seccion==='milista'?esMio(c):(!c.privado||esMio(c));          // las de Mi lista y las privadas (de un Usuario) son solo de su dueño
+const carEditable=c=>c.seccion==='milista'||!esDeUsuario()||esMio(c);             // un Usuario solo toca las suyas
+const efCar=r=>r.carpetaId&&CA.some(c=>c.id===r.carpetaId&&visibleCar(c))?r.carpetaId:null;   // carpeta válida de un repertorio (si ya no existe, queda fuera de carpetas)
+const hijas=id=>CA.filter(c=>c.padreId===id);
+const descendientes=id=>{const s=new Set(),ver=x=>hijas(x).forEach(c=>{if(!s.has(c.id)){s.add(c.id);ver(c.id)}});ver(id);return s};
+const prof=c=>{let n=1,x=c,k=0;while(x&&x.padreId&&k++<8){x=CA.find(y=>y.id===x.padreId);if(x)n++}return n};   // nivel de una carpeta (1, 2 o 3)
+const altura=(c,k=0)=>1+Math.max(0,...hijas(c.id).map(h=>k>6?0:altura(h,k+1)));                             // niveles que ocupa una carpeta con todo lo que lleva dentro
+const arbolCar=(seccion,padre=null,nivel=1)=>nivel>MAX_PROF?[]:CA.filter(c=>c.seccion===seccion&&visibleCar(c)&&(c.padreId||null)===padre).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es',{sensitivity:'base'})).flatMap(c=>[{c,nivel},...arbolCar(seccion,c.id,nivel+1)]);
+const carpetaNueva=()=>{const c=carpetaAbierta&&CA.find(x=>x.id===carpetaAbierta);return c&&carEditable(c)?c.id:undefined};   // lo que se crea estando dentro de una carpeta, queda en ella
+const selCar=(id,seccion,actual)=>{                          // selector «Carpeta» (dentro de un repertorio o de una lista)
+  const l=arbolCar(seccion).filter(x=>carEditable(x.c)||x.c.id===actual);
+  if(!l.length&&!actual)return '';
+  return `<label class="fl2">Carpeta<select id="${id}"><option value="">Sin carpeta</option>${l.map(({c,nivel})=>`<option value="${c.id}"${c.id===actual?' selected':''}>${'\u2003'.repeat(nivel-1)}${esc(c.nombre||'Sin nombre')}</option>`).join('')}</select></label>`;
+};
+const cuentaCar=c=>{
+  const lista=c.seccion==='milista'?mias():R.filter(r=>(r.tipo==='evento'?'evento':'misa')===c.seccion);
+  const nr=lista.filter(r=>efCar(r)===c.id).length,nc=CA.filter(x=>x.padreId===c.id&&visibleCar(x)).length,pal=c.seccion==='milista'?['lista','listas']:['repertorio','repertorios'];
+  return [nr&&nr+' '+pal[nr>1?1:0],nc&&nc+(nc>1?' carpetas':' carpeta')].filter(Boolean).join(' \u00b7 ')||'Vac\u00eda';
+};
+function menuCar(c){                                         // el menú ⋮ de una carpeta (mismo estilo que el de Canciones)
+  const ed=carEditable(c),b=(a,t,cl='')=>`<button class="${cl}" data-cacc="${a}" data-cid="${c.id}">${t}</button>`;
+  const items=(ed?b('nombre','Editar nombre'):'')
+    +(puedeOcultar()&&!c.privado&&c.seccion!=='milista'?b('ocultar',c.oculto?'Mostrar a los usuarios':'Ocultar a los usuarios'):'')
+    +(ed?b('mover',ico(I_CARPETA,16)+' Mover a carpeta')+b('eliminar',ic('trs',16)+' Eliminar','rojo'):'');
+  return items?`<details><summary aria-label="Opciones de \u00ab${esc(c.nombre||'')}\u00bb" title="Opciones">&#8942;</summary><div>${items}</div></details>`:'';
+}
+function htmlCarpeta(c,ml){
+  const dnd=carEditable(c)?` draggable="true" data-dnd="car" data-id="${c.id}"`:'',info=cuentaCar(c)+(c.oculto?' \u00b7 Oculta a los usuarios':'');
+  if(ml)return `<div class="card ml-card carp" data-carp="${c.id}"${dnd} role="button" tabindex="0"><div class="carpi" aria-hidden="true">${ico(I_CARPETA,24)}</div><div class="ml-t"><b>${esc(c.nombre||'Sin nombre')}</b><small>${info}</small></div>${menuCar(c)}</div>`;
+  return `<div class="card rcard carp" data-carp="${c.id}"${dnd} role="button" tabindex="0"><div class="cf carpi" aria-hidden="true">${ico(I_CARPETA,26)}</div><div class="ri"><b>${esc(c.nombre||'Sin nombre')}</b><small>${info}</small></div>${menuCar(c)}</div>`;
+}
+function migas(){                                            // Misas › 2026 › Navidad
+  const cadena=[];let x=CA.find(c=>c.id===carpetaAbierta),k=0;
+  while(x&&k++<6){cadena.unshift(x);const p=x.padreId;x=p?CA.find(c=>c.id===p):null}
+  const raiz=pestana==='milista'?'Mis listas':pestana==='evento'?'Eventos':'Misas';
+  return `<nav class="mig" aria-label="Carpeta actual"><button data-mig="">${ico(I_CARPETA,15)} ${raiz}</button>${cadena.map((c,i)=>`<span class="sep">\u203a</span>${i<cadena.length-1?`<button data-mig="${c.id}">${esc(c.nombre||'Sin nombre')}</button>`:`<b aria-current="page">${esc(c.nombre||'Sin nombre')}</b>`}`).join('')}</nav>`;
+}
+function pedirNombre(titulo,valor,alAceptar){
+  const o=modal(`<div class="mh"><h2>${esc(titulo)}</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div><label class="fl2" style="margin-bottom:12px">Nombre de la carpeta<input id="cn" value="${esc(valor||'')}" autocomplete="off" maxlength="80"></label><div class="barra" style="justify-content:flex-end;margin:6px 0 0"><button class="sec" data-cx>Cancelar</button><button id="cok">Guardar</button></div>`);
+  const ir=()=>{const v=$('#cn',o).value.trim();o.remove();if(v)alAceptar(v)};
+  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cx!=null)o.remove();else if(b.id==='cok')ir()};
+  o.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ir()}};
+  const i=$('#cn',o);i.focus();i.select();
+}
+function nuevaCarpeta(){                                     // botón «Nueva carpeta»: se crea en la pestaña y en la carpeta donde estás
+  const p=carpetaAbierta?CA.find(c=>c.id===carpetaAbierta):null;
+  if(p&&!carEditable(p))return aviso('No puedes crear carpetas aqu\u00ed.');
+  if(p&&prof(p)>=MAX_PROF)return aviso('Solo se permiten '+MAX_PROF+' niveles de carpetas.');
+  pedirNombre('Nueva carpeta','',nombre=>{
+    const d={nombre,seccion:pestana,padreId:p?p.id:null};
+    if(esDeUsuario()||pestana==='milista'){d.privado=true;d.duenoId=yo()}
+    crear('carpetas',d);
+  });
+}
+function accionCarpeta(a,id){
+  const c=CA.find(x=>x.id===id);if(!c)return;
+  if(a==='nombre'){if(carEditable(c))pedirNombre('Editar nombre de la carpeta',c.nombre,v=>guardar('carpetas',c.id,{nombre:v}))}
+  else if(a==='ocultar'){if(puedeOcultar()&&!c.privado)guardar('carpetas',c.id,{oculto:!c.oculto})}
+  else if(a==='mover'){if(carEditable(c))moverCarpeta(c)}
+  else if(a==='eliminar'){if(carEditable(c))borrarCarpeta(c)}
+}
+function moverCarpeta(c){
+  const malas=new Set([c.id,...descendientes(c.id)]);
+  const filas=[{c:null,nivel:0},...arbolCar(c.seccion).filter(x=>carEditable(x.c))].map(({c:f,nivel})=>{
+    const aqui=(c.padreId||null)===(f?f.id:null),libre=!aqui&&!(f&&malas.has(f.id))&&(f?prof(f):0)+altura(c)<=MAX_PROF;
+    return `<button class="fila" data-mv="${f?f.id:''}" ${libre?'':'disabled'} style="padding-left:${12+nivel*18}px">${f?esc(f.nombre||'Sin nombre'):'Sin carpeta'}${aqui?' (aqu\u00ed)':''}</button>`}).join('');
+  const o=modal(`<div class="mh"><h2>Mover a carpeta</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div><div class="lista2">${filas}</div>`);
+  o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cx!=null)o.remove();else if(b.dataset.mv!==undefined){guardar('carpetas',c.id,{padreId:b.dataset.mv||null});o.remove()}};
+}
+function borrarCarpeta(c){                                   // se borra la carpeta CON todo lo que lleva dentro (subcarpetas y repertorios)
+  const ids=new Set([c.id,...descendientes(c.id)]),reps=RL.filter(r=>ids.has(r.carpetaId)),cars=CA.filter(x=>ids.has(x.id));
+  const nr=reps.length,nc=cars.length-1;
+  let msg='\u00bfEliminar la carpeta \u00ab'+(c.nombre||'')+'\u00bb?';
+  if(nr||nc)msg+='\n\nSe eliminar\u00e1 tambi\u00e9n todo lo que contiene: '+[nr&&nr+(nr>1?' repertorios':' repertorio'),nc&&nc+(nc>1?' subcarpetas':' subcarpeta')].filter(Boolean).join(' y ')+'.';
+  if(!confirm(msg))return;
+  eliminarVarios([...reps.map(item=>({col:'repertorios',item})),...cars.map(item=>({col:'carpetas',item}))]);
+}
+// ----- arrastrar y soltar: un repertorio (o lista) o una carpeta sobre una carpeta, o sobre el camino de arriba para sacarlo -----
+let arr=null;
+const quitaMarcas=()=>document.querySelectorAll('[data-vista=repertorio] .dentro').forEach(x=>x.classList.remove('dentro'));
+function puedeSoltar(id){                                    // id = carpeta destino ('' = fuera de carpetas)
+  if(!arr)return false;
+  const f=id?CA.find(c=>c.id===id):null;
+  if(id&&(!f||!carEditable(f)))return false;
+  if(arr.t==='rep'){const r=RL.find(x=>x.id===arr.id);return !!r&&!soloVer(r)&&(r.carpetaId||null)!==(id||null)}
+  const c=CA.find(x=>x.id===arr.id);
+  if(!c||!carEditable(c)||(c.padreId||null)===(id||null)||id===c.id||(f&&descendientes(c.id).has(f.id)))return false;
+  return (f?prof(f):0)+altura(c)<=MAX_PROF;
+}
+const destinoDnd=e=>{const d=arr&&e.target.closest&&e.target.closest('[data-carp],[data-mig]');if(!d)return null;const id=d.dataset.carp!==undefined?d.dataset.carp:d.dataset.mig;return puedeSoltar(id)?{d,id}:null};
+function dndInicio(e){const t=e.target.closest&&e.target.closest('[data-dnd]');if(!t)return;arr={t:t.dataset.dnd,id:t.dataset.id};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',t.dataset.id);setTimeout(()=>t.classList.add('arrastrando'),0)}
+function dndSobre(e){if(!arr)return;quitaMarcas();const m=destinoDnd(e);if(m){e.preventDefault();m.d.classList.add('dentro')}}
+function dndSoltar(e){const m=destinoDnd(e);if(m){e.preventDefault();if(arr.t==='rep')guardar('repertorios',arr.id,{carpetaId:m.id||null});else guardar('carpetas',arr.id,{padreId:m.id||null})}dndFin()}
+function dndFin(){quitaMarcas();document.querySelectorAll('[data-vista=repertorio] .arrastrando').forEach(x=>x.classList.remove('arrastrando'));arr=null}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-vista=repertorio] details'))document.querySelectorAll('[data-vista=repertorio] details[open]').forEach(d=>d.removeAttribute('open'))},true);   // los men\u00fas ⋮ se cierran al tocar fuera
+
 vistas.repertorio=e=>{
-  el=e;rep=null;ML=null;el.onclick=clic;el.oninput=entra;el.onchange=entra;el.onkeydown=teclaTx;el.onpaste=pegaTx;el.onmousedown=e=>{if(e.target.closest('.fbx'))e.preventDefault()};   // los botones de formato no le quitan la selección al texto
+  el=e;rep=null;ML=null;carpetaAbierta=null;el.onclick=clic;el.ondragstart=dndInicio;el.ondragover=dndSobre;el.ondrop=dndSoltar;el.ondragend=dndFin;el.oninput=entra;el.onchange=entra;el.onkeydown=teclaTx;el.onpaste=pegaTx;el.onmousedown=e=>{if(e.target.closest('.fbx'))e.preventDefault()};   // los botones de formato no le quitan la selección al texto
   const a=sessionStorage.getItem('repAbrir'),f=sessionStorage.getItem('repFecha'),n=sessionStorage.getItem('repNuevo');
   sessionStorage.removeItem('repAbrir');sessionStorage.removeItem('repFecha');sessionStorage.removeItem('repNuevo');
   if(a&&R.find(x=>x.id===a)){abrir(a);if(!rep)lista()}
@@ -135,7 +252,7 @@ vistas.repertorio=e=>{
   else if(f)nuevo(f,pestana);else{if(esDeUsuario())pestana='milista';lista()}   // el Usuario siempre entra en «Mi lista» (va primero)
 };
 addEventListener('hashchange',()=>{if(location.hash!=='#repertorio'){cerrarEq();flush();el=null;rep=null;ML=null}});
-addEventListener('reinicio',e=>{if(e.detail==='repertorio'&&el){flush();rep=null;ML=null;lista()}});
+addEventListener('reinicio',e=>{if(e.detail==='repertorio'&&el){flush();rep=null;ML=null;carpetaAbierta=null;lista()}});
 
 function lista(){
   el.className="";
@@ -143,29 +260,34 @@ function lista(){
   const cuantas=r=>{const n=r.tipo==='evento'?(r.secciones||[]).reduce((a,x)=>a+(x.canciones||[]).length,0):Object.values(r.misa||{}).filter(Boolean).length;return n?n+(n>1?' canciones':' canci\u00f3n'):'Sin canciones'};
   const nueva=pestana==='evento'?'Nuevo repertorio de evento':pestana==='milista'?'Nueva lista':'Nuevo repertorio de misa';
   const pes=(k,t)=>`<button data-pest="${k}" class="${pestana===k?'on':''}" aria-pressed="${pestana===k}">${t}</button>`;
-  const cab=`<div class="ch2"><h1>Repertorios</h1><div class="rtabs"><div class="seg" role="group" aria-label="Tipo de repertorio">${(esDeUsuario()?[['milista','Mi lista'],['misa','Misas'],['evento','Eventos']]:[['misa','Misas'],['milista','Mi lista'],['evento','Eventos']]).map(([k,t])=>pes(k,t)).join('')}</div><button data-nuevo aria-label="${nueva}" title="${nueva}">${ic('pls',18)}</button></div></div>`;
+  const cab=`<div class="ch2"><h1>Repertorios</h1><div class="rtabs"><div class="seg" role="group" aria-label="Tipo de repertorio">${(esDeUsuario()?[['milista','Mi lista'],['misa','Misas'],['evento','Eventos']]:[['misa','Misas'],['milista','Mi lista'],['evento','Eventos']]).map(([k,t])=>pes(k,t)).join('')}</div><button data-nuevo aria-label="${nueva}" title="${nueva}">${ic('pls',18)}</button><button class="sec" data-ncar aria-label="Nueva carpeta" title="Nueva carpeta">${ico(I_CARPETA_MAS,18)}</button></div></div>`;
+  if(carpetaAbierta&&!CA.some(c=>c.id===carpetaAbierta&&c.seccion===pestana&&visibleCar(c)))carpetaAbierta=null;   // esa carpeta ya no existe
+  const carps=CA.filter(c=>c.seccion===pestana&&visibleCar(c)&&(c.padreId||null)===carpetaAbierta).sort((a,b)=>(b.creadoEn||0)-(a.creadoEn||0));   // las carpetas siguen el mismo orden que las listas (la m\u00e1s nueva primero)
+  const mig=carpetaAbierta?migas():'';
   if(pestana==='milista'){                                       // las listas propias de quien esta usando la app
-    const ls=mias().sort((a,b)=>(b.creadoEn||0)-(a.creadoEn||0));
-    el.innerHTML=cab+(ls.length
-      ?`<div class="ml-grid">${ls.map(r=>`<div class="card ml-card" data-ml-open="${r.id}" role="button" tabindex="0"><div class="ml-t"><b>${esc(r.nombre||'Sin nombre')}</b><small>${cuentaML(r)}</small></div><button class="ic" data-ml-borrar="${r.id}" aria-label="Eliminar \u00ab${esc(r.nombre||'Sin nombre')}\u00bb" title="Eliminar">${ic('trs',16)}</button></div>`).join('')}</div>`
-      :'<p class="vacio">A\u00fan no tienes listas. Pulsa \u00ab+\u00bb para crear la primera.</p>');
+    const ls=mias().filter(r=>efCar(r)===carpetaAbierta).sort((a,b)=>(b.creadoEn||0)-(a.creadoEn||0));
+    el.innerHTML=cab+mig+(carps.length||ls.length
+      ?`<div class="ml-grid">${carps.map(c=>htmlCarpeta(c,true)).join('')}${ls.map(r=>`<div class="card ml-card" data-ml-open="${r.id}" draggable="true" data-dnd="rep" data-id="${r.id}" role="button" tabindex="0"><div class="ml-t"><b>${esc(r.nombre||'Sin nombre')}</b><small>${cuentaML(r)}</small></div><button class="ic" data-ml-borrar="${r.id}" aria-label="Eliminar \u00ab${esc(r.nombre||'Sin nombre')}\u00bb" title="Eliminar">${ic('trs',16)}</button></div>`).join('')}</div>`
+      :`<p class="vacio">${carpetaAbierta?'Esta carpeta est\u00e1 vac\u00eda.':'A\u00fan no tienes listas. Pulsa \u00ab+\u00bb para crear la primera.'}</p>`);
     return;
   }
-  el.innerHTML=cab+`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">`
-    +R.filter(r=>(r.tipo==='evento'?'evento':'misa')===pestana).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).map(r=>`<div class="card rcard" data-open="${r.id}" role="button" tabindex="0"><div class="cf" aria-hidden="true">${cuadro(r.fecha)}</div><div class="ri"><b>${esc(r.nombre||'Sin nombre')}</b><small>${cuantas(r)}${r.oculto?' \u00b7 Oculto a los usuarios':''}</small><span class="tipo">${r.tipo==='evento'?'Evento':'Misa'}</span></div>${soloVer(r)?'':`<button class="ic rj" data-del="${r.id}" aria-label="Eliminar \u00ab${esc(r.nombre||'Sin nombre')}\u00bb" title="Eliminar">${ic('trs',16)}</button>`}</div>`).join('')
-    +'</div>'+(R.some(r=>(r.tipo==='evento'?'evento':'misa')===pestana)?'':`<p class="vacio">A\u00fan no hay repertorios de ${pestana==='evento'?'eventos':'misas'}. Pulsa \u00ab+\u00bb para crear el primero.</p>`);
+  el.innerHTML=cab+mig+`<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">`
+    +carps.map(c=>htmlCarpeta(c,false)).join('')
+    +R.filter(r=>(r.tipo==='evento'?'evento':'misa')===pestana&&efCar(r)===carpetaAbierta).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')).map(r=>`<div class="card rcard" data-open="${r.id}"${soloVer(r)?'':` draggable="true" data-dnd="rep" data-id="${r.id}"`} role="button" tabindex="0"><div class="cf" aria-hidden="true">${cuadro(r.fecha)}</div><div class="ri"><b>${esc(r.nombre||'Sin nombre')}</b><small>${cuantas(r)}${r.oculto?' \u00b7 Oculto a los usuarios':''}</small><span class="tipo">${r.tipo==='evento'?'Evento':'Misa'}</span></div>${soloVer(r)?'':`<button class="ic rj" data-del="${r.id}" aria-label="Eliminar \u00ab${esc(r.nombre||'Sin nombre')}\u00bb" title="Eliminar">${ic('trs',16)}</button>`}</div>`).join('')
+    +'</div>'+(carps.length||R.some(r=>(r.tipo==='evento'?'evento':'misa')===pestana&&efCar(r)===carpetaAbierta)?'':`<p class="vacio">${carpetaAbierta?'Esta carpeta est\u00e1 vac\u00eda.':'A\u00fan no hay repertorios de '+(pestana==='evento'?'eventos':'misas')+'. Pulsa \u00ab+\u00bb para crear el primero.'}</p>`);
 }
 // nuevo(fecha, tipo, nombre, evento): crea un repertorio. El tipo (misa o evento) queda fijo.
 // Si viene de un evento del Calendario, el evento guarda el id de este repertorio.
-async function nuevo(f,tipo,nombre,evento){
+async function nuevo(f,tipo,nombre,evento,carpeta){
   const d={nombre:nombre||'Nuevo repertorio',fecha:f||'',tipo:tipo==='evento'?'evento':'misa',acordes:false,misa:{},secciones:[],textos:{},textosOrd:[]};
+  if(carpeta)d.carpetaId=carpeta;                                 // creado desde una carpeta abierta: queda dentro de ella
   if(esDeUsuario()){d.privado=true;d.duenoId=yo()}                // lo que crea una cuenta «Usuario» es solo suyo (no sale en el Calendario ni lo ve la misión)
   const r=await crear('repertorios',d);
   if(evento)guardar('eventos',evento,{repertorioId:r.id});
   pestana=d.tipo;rep={id:r.id,...d};editor();
 }
 function abrir(id){const o=R.find(x=>x.id===id);if(o&&soloVer(o)){window.open(enlaceVer(id),'_blank','noopener');return}   // lo de la misión: solo ver, en la ventana Compartir
-  rep=structuredClone(R.find(x=>x.id===id));pestana=rep.tipo==='evento'?'evento':'misa';rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
+  rep=structuredClone(R.find(x=>x.id===id));pestana=rep.tipo==='evento'?'evento':'misa';carpetaAbierta=efCar(rep);rep.misa=rep.misa||{};rep.secciones=rep.secciones||[];rep.textos=rep.textos||{};rep.textosOrd=rep.textosOrd||[];editor()}
 function editor(){
   el.className='';
   el.innerHTML=`<div class="rcols"><section class="c2" id="izq"></section><section><div class="ch2 noprint"><h2>Vista previa</h2><div class="mb"><button class="ic" data-share aria-label="Compartir" title="Compartir">${ico(SHR,18)}</button><button class="ic" data-copy aria-label="Copiar texto" title="Copiar todo el texto">${ico(CPY,18)}</button><button class="ic" data-print aria-label="Descargar PDF" title="Descargar PDF">${ico(EXP,18)}</button></div></div><div class="hojap" id="hoja"></div></section></div>`;
@@ -182,7 +304,7 @@ function pizq(){
     +`<button class="sec" data-spick="${s.id}">${ic('pls',15)} Canci\u00f3n</button></div>`;
   i.innerHTML=`<div class="ch2"><button class="sec" data-back>${ic('lft',16)} Repertorios</button><span class="tipochip">${rep.tipo==='evento'?'Evento':'Misa'}</span></div>
     <div class="rhead"><label class="fl2">Nombre del repertorio<input id="rn" value="${esc(rep.nombre||'')}"></label>
-    <label class="fl2">Fecha<input type="date" id="rf" value="${esc(rep.fecha||'')}"></label>
+    <label class="fl2">Fecha<input type="date" id="rf" value="${esc(rep.fecha||'')}"></label>${selCar('rcar',rep.tipo==='evento'?'evento':'misa',rep.carpetaId)}
     <label class="chk" style="margin:2px 0"><input type="checkbox" id="ra" ${rep.acordes?'checked':''}> Mostrar acordes</label>${puedeOcultar()&&!rep.privado?`<label class="chk" style="margin:2px 0"><input type="checkbox" id="ro" ${rep.oculto?'checked':''}> Ocultar a los usuarios de la misi\u00f3n</label>`:''}</div>`
     +(rep.tipo==='evento'?`<div class="azesc" style="grid-template-columns:1fr 1fr;margin-top:8px"><button data-sadd>${ic('pls',16)} A\u00f1adir secci\u00f3n</button><button class="sec" data-xnew>${ic('pls',16)} Texto</button></div>${rep.secciones.map(secs).join('')}`:`<div class="azesc" style="grid-template-columns:1fr 1fr auto"><button class="sec" data-alet>${ico(SHF,16)} Aleatorio</button><button class="sec" data-xnew>${ic('pls',16)} Texto</button><button class="sec besc${textoEquipo(rep.escala)?' elegida':''}" data-mesc title="Elegir escala para toda la misa">${ic('usr',16)}<span>Escala</span></button></div>${textoEquipo(rep.escala)?`<div class="escsec escmisa"><button class="escver" data-escver="m" aria-haspopup="dialog" title="Ver integrantes">${ic('usr',14)}<span>${esc(textoEquipo(rep.escala))}</span></button><button data-mescq aria-label="Quitar escala" title="Quitar escala">${ic('x',13)}</button></div>`:''}<div class="momentos">${MOM.map(fila).join('')}</div>`);
 }
@@ -284,9 +406,14 @@ function imprimir(){
 }
 
 function clic(e){
-  const b=e.target.closest('[data-nuevo],[data-open],[data-del],[data-back],[data-print],[data-copy],[data-share],[data-pest],[data-mesc],[data-mescq],[data-escver],[data-sesc],[data-sescq],[data-alet],[data-pick],[data-rnd],[data-rm],[data-sadd],[data-sdel],[data-spick],[data-srm],[data-xnew],[data-xup],[data-xdn],[data-xdel],[data-fx],[data-ml-open],[data-ml-borrar],[data-ml-volver],[data-ml-add],[data-ml-quitar],[data-ml-share],[data-ml-ver]');
+  if(e.target.closest('details')&&!e.target.closest('[data-cacc]'))return;   // abrir/cerrar el menú ⋮ de una carpeta no abre la carpeta
+  const b=e.target.closest('[data-nuevo],[data-ncar],[data-carp],[data-mig],[data-cacc],[data-open],[data-del],[data-back],[data-print],[data-copy],[data-share],[data-pest],[data-mesc],[data-mescq],[data-escver],[data-sesc],[data-sescq],[data-alet],[data-pick],[data-rnd],[data-rm],[data-sadd],[data-sdel],[data-spick],[data-srm],[data-xnew],[data-xup],[data-xdn],[data-xdel],[data-fx],[data-ml-open],[data-ml-borrar],[data-ml-volver],[data-ml-add],[data-ml-quitar],[data-ml-share],[data-ml-ver]');
   if(!b)return;const d=b.dataset,ok=()=>{cerrarEq();guarda();pizq();pder(true)};
-  if(d.nuevo!=null){pestana==='milista'?nuevaML():nuevo('',pestana)}
+  if(d.ncar!=null)nuevaCarpeta();
+  else if(d.mig!=null){carpetaAbierta=d.mig||null;lista()}
+  else if(d.carp){carpetaAbierta=d.carp;lista()}
+  else if(d.cacc){const det=b.closest('details');if(det)det.removeAttribute('open');accionCarpeta(d.cacc,d.cid)}
+  else if(d.nuevo!=null){pestana==='milista'?nuevaML(carpetaNueva()):nuevo('',pestana,undefined,undefined,carpetaNueva())}
   else if(d.mlBorrar){const r=mias().find(x=>x.id===d.mlBorrar);if(r)eliminar('repertorios',r,'\u00ab'+(r.nombre||'esta lista')+'\u00bb')}
   else if(d.mlOpen){ML=d.mlOpen;editorML()}
   else if(d.mlVolver!=null){ML=null;lista()}
@@ -294,7 +421,7 @@ function clic(e){
   else if(d.mlQuitar){const r=actualML();if(r)ponCancionesML(r,cancionesDeML(r).filter(x=>x!==d.mlQuitar))}
   else if(d.mlShare!=null)compartirML();
   else if(d.mlVer!=null){const r=actualML();if(!r)return;if(!cancionesDeML(r).length)return aviso('A\u00f1ade canciones para poder verla.');window.open(enlaceML(r),'_blank','noopener')}
-  else if(d.pest){pestana=d.pest;try{localStorage.setItem('pestanaRep',pestana)}catch(err){}lista();const t=el.querySelector(`[data-pest="${pestana}"]`);if(t)t.focus()}
+  else if(d.pest){pestana=d.pest;carpetaAbierta=null;try{localStorage.setItem('pestanaRep',pestana)}catch(err){}lista();const t=el.querySelector(`[data-pest="${pestana}"]`);if(t)t.focus()}
   else if(d.escver)verEquipo(b,d.escver==='m'?rep.escala:sec(d.escver)?.escala);                  // ventanita con las personas de la escala
   else if(d.mesc!=null)elegirEscala(rep.escala,v=>{rep.escala=v;ok()});                          // una escala para toda la misa
   else if(d.sesc){const s=sec(d.sesc);elegirEscala(s.escala,v=>{s.escala=v;ok()})}                // una escala por sección
@@ -475,11 +602,12 @@ function fmtTx(id,f){
 
 function entra(e){
   const t=e.target;
-  if(t.id==='ml-n'||t.id==='ml-m'){cambiaML(e);return}   // nombre y filtro de una «Mi lista»
+  if(t.id==='ml-n'||t.id==='ml-m'||t.id==='ml-c'){cambiaML(e);return}   // nombre y filtro de una «Mi lista»
   if(!rep)return;
   if(t.id==='rn'){rep.nombre=t.value;guarda();pder()}
   else if(t.id==='rf'){rep.fecha=t.value;guarda();pder()}
   else if(t.id==='ra'&&e.type==='change'){rep.acordes=t.checked;guarda();pder()}
+  else if(t.id==='rcar'&&e.type==='change'){if(t.value)rep.carpetaId=t.value;else delete rep.carpetaId;guarda()}   // mover el repertorio a otra carpeta
   else if(t.id==='ro'&&e.type==='change'){if(!puedeOcultar())return;rep.oculto=t.checked;guarda()}   // ocultar / mostrar a los Usuarios de la misión
   else if(t.dataset.tt!=null){const x=(rep.textos||{})[t.dataset.tt];if(!x)return;x.titulo=t.textContent.replace(/\s+/g,' ');marcaVacio(t,x);guarda()}   // título del texto (vista previa)
   else if(t.dataset.tx!=null){if(e.type!=='input')return;if(!t.innerText.trim()&&t.innerHTML)t.innerHTML='';leerTx(t)}                      // contenido del texto (se redibuja solo si queda vacío)
@@ -565,8 +693,8 @@ const opcionesML=()=>{
   if(momento&&!l.some(t=>t.id===momento))momento='';              // esa etiqueta ya no existe
   return '<option value="">Todas las canciones</option>'+l.map(t=>`<option value="${t.id}"${t.id===momento?' selected':''}>${esc(t.nombre)}</option>`).join('');
 };
-async function nuevaML(){
-  const r=await crear('repertorios',{nombre:'Nueva lista',tipo:'lista',miLista:true,duenoId:yo(),canciones:[],acordes:false,fecha:'',misa:{},secciones:[],textos:{},textosOrd:[]});
+async function nuevaML(carpeta){
+  const r=await crear('repertorios',{nombre:'Nueva lista',tipo:'lista',miLista:true,duenoId:yo(),...(carpeta?{carpetaId:carpeta}:{}),canciones:[],acordes:false,fecha:'',misa:{},secciones:[],textos:{},textosOrd:[]});
   ML=r.id;editorML();
 }
 function pintarML(){
@@ -581,7 +709,7 @@ function editorML(){
   el.innerHTML=`<div id="ml-ed">
     <div class="ml-cols"><section class="c2 ml-form">
       <div class="ch2"><button class="sec" data-ml-volver>${ic('lft',16)} Mis listas</button></div>
-      <label class="fl2">Nombre<input id="ml-n" value="${esc(r.nombre||'')}" autocomplete="off"></label>
+      <label class="fl2">Nombre<input id="ml-n" value="${esc(r.nombre||'')}" autocomplete="off"></label>${selCar('ml-c','milista',r.carpetaId)}
       <label class="fl2">Canci\u00f3n<select id="ml-m">${opcionesML()}</select></label>
       <button data-ml-add>${ic('pls',16)} A\u00f1adir canci\u00f3n</button>
       <div id="ml-can"></div>
@@ -649,4 +777,5 @@ function cambiaML(e){
   const t=e.target,r=actualML();if(!r)return;
   if(t.id==='ml-n')guardar('repertorios',r.id,{nombre:t.value.trim()||'Mi lista'});
   else if(t.id==='ml-m')momento=t.value;
+  else if(t.id==='ml-c')guardar('repertorios',r.id,{carpetaId:t.value||null});
 }

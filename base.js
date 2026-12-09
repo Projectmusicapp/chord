@@ -150,7 +150,7 @@ export const puedeEditarAlbum=alb=>!alb?false:(alb.misionId?(puedeEditar()&&alb.
 
 // Colecciones que pertenecen a una misión: se guardan con el misionId del ámbito
 // actual (null = espacio general) y solo se ven dentro de ese mismo ámbito.
-const COL_AMBITO=new Set(['eventos','dias','escalas','personas','repertorios','albumes']);
+const COL_AMBITO=new Set(['eventos','dias','escalas','personas','repertorios','albumes','carpetas']);
 function conAmbito(col,d){
   if(!COL_AMBITO.has(col))return d;
   if(d.misionId)return d;                     // ya tiene dueño (una misión): se respeta, nunca se pasa a otro espacio
@@ -180,6 +180,16 @@ export function eliminar(col,item,texto,directo){
   d.innerHTML='Eliminado <button class="sec">Deshacer</button>';
   d.querySelector('button').onclick=()=>{guardar(col,item.id,item,false);d.remove()};
   $('#aviso').append(d);setTimeout(()=>d.remove(),6000);
+}
+
+// eliminarVarios: borra varios documentos de golpe — lista = [{col,item}, ...] — con UN solo aviso «Deshacer»
+// que los devuelve todos. La confirmación ya la pidió quien la llama (p. ej. al borrar una carpeta con su contenido).
+export function eliminarVarios(lista){
+  lista.forEach(({col,item})=>deleteDoc(doc(db,col,item.id)));
+  const d=document.createElement('div');
+  d.innerHTML='Eliminado <button class="sec">Deshacer</button>';
+  d.querySelector('button').onclick=()=>{lista.forEach(({col,item})=>guardar(col,item.id,item,false));d.remove()};
+  $('#aviso').append(d);setTimeout(()=>d.remove(),8000);
 }
 
 // aviso(texto): muestra un mensaje corto abajo durante 4 segundos
