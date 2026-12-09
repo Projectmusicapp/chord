@@ -47,6 +47,7 @@ hoja.textContent=`.lst{display:grid;gap:8px}
 .gh:hover{background:var(--suave);filter:none}.gh .chev{display:inline-flex;transition:transform .15s;color:var(--gris)}.grupo.abierto .chev{transform:rotate(90deg)}
 .gc{color:var(--gris);font-weight:600;font-size:13px;background:var(--suave);border-radius:999px;padding:1px 9px}.gl{flex:1;height:1px;background:var(--linea-2);margin-left:6px}div.gh{cursor:default}
 .ruta{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}.ruta h2{margin:0;font-size:24px}.ruta small{color:var(--gris);font-size:14px;font-weight:600}
+.ruta .btn-com{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;min-height:0;padding:0 11px;font-size:13px;border-radius:var(--r-s)}
 .vacio{color:var(--gris);background:var(--blanco);border:1px dashed var(--linea-2);border-radius:var(--r-l);padding:28px 20px;text-align:center}
 .arrastrando{opacity:.4}.antes{box-shadow:-5px 0 0 var(--oro)!important}.despues{box-shadow:5px 0 0 var(--oro)!important}
 .lst .antes{box-shadow:0 -4px 0 var(--oro)!important}.lst .despues{box-shadow:0 4px 0 var(--oro)!important}
@@ -65,7 +66,7 @@ hoja.textContent=`.lst{display:grid;gap:8px}
 .nota-int b{display:block;font-size:12.5px;color:var(--oro-texto);margin-bottom:2px}
 .nota-int p{margin:0;font-size:14px;color:var(--tx);white-space:pre-wrap;word-break:break-word}
 @media(min-width:761px){.vmenu{width:204px;padding:10px;margin-top:4px}.vt{font-size:12px;margin:8px 0 4px}.vseg button{min-height:26px;font-size:12px;padding:3px 4px}.vchk{font-size:12.5px;margin-top:10px}}
-@media(max-width:760px){#canc .buscar{flex:1 1 0;max-width:none}#canc .barra .tbtn{padding:0;width:34px}#canc .barra .tbtn .tt{display:none}.vmenu{width:min(248px,calc(100vw - 28px))}}`;
+@media(max-width:760px){#canc .buscar{flex:1 1 0;max-width:none}#canc .barra .tbtn{padding:0;width:34px}#canc .barra .tbtn .tt{display:none}.ruta .btn-com{padding:0;width:34px}.ruta .btn-com .tt{display:none}.vmenu{width:min(248px,calc(100vw - 28px))}}`;
 document.head.append(hoja);
 
 // ---------------------------------------------------------------------
@@ -109,6 +110,7 @@ const I_CANCION_MAS='<path d="M8 17V5l9-2v8"/><circle cx="5.5" cy="17" r="2.5"/>
 const I_ALBUM_MAS='<circle cx="10" cy="13" r="7.5"/><circle cx="10" cy="13" r="2.2"/><path d="M19 2v6M16 5h6"/>';
 const I_VISTA='<path d="M3 6h9M18 6h3M3 12h3M12 12h9M3 18h11M20 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>';
 const I_COPIAR='<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/>';
+const I_COMENTARIO='<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>';
 const carpetasDe=a=>Array.isArray(a&&a.carpetas)?a.carpetas.filter(c=>c&&c.id):[];
 const carDe=(c,alb)=>carpetasDe(alb).some(x=>x.id===c.carpetaId)?c.carpetaId:'';   // carpeta válida de una canción ('' = raíz)
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -144,6 +146,20 @@ function listaDelContenedor(cont){
   return ordenar(E.canciones.filter(c=>c.albumId===idAlbum&&carDe(c,alb)===idCar),'manual',c=>c.titulo);
 }
 
+// moverUno: sube (-1) o baja (+1) un elemento una posición.
+function moverUno(tipo,id,cont,paso){
+  if(tipo==='carpeta'){                                              // las carpetas se ordenan dentro del álbum (cont = 'car:idAlbum')
+    const a=E.albumes.find(x=>x.id===cont.slice(4));if(!a)return;
+    const l=[...carpetasDe(a)],i=l.findIndex(x=>x.id===id),j=i+paso;
+    if(i<0||j<0||j>=l.length)return;
+    [l[i],l[j]]=[l[j],l[i]];guardar('albumes',a.id,{carpetas:l});return;
+  }
+  const lista=listaDelContenedor(cont),i=lista.findIndex(x=>x.id===id),j=i+paso;
+  if(i<0||j<0||j>=lista.length)return;
+  const nueva=[...lista];[nueva[i],nueva[j]]=[nueva[j],nueva[i]];
+  guardarOrden(tipo==='album'?'albumes':'canciones',nueva);
+}
+
 // ---------------------------------------------------------------------
 // 4. AGRUPAR POR ARTISTA
 // ---------------------------------------------------------------------
@@ -177,7 +193,7 @@ function menuDe(tipo,o,cont,titulo,editable,ocultarBtn){
   const boton=(acc,texto,clase='')=>`<button class="${clase}" data-acc="${acc}" ${datos}>${texto}</button>`;
   const albDe=tipo==='cancion'?E.albumes.find(a=>a.id===o.albumId):null;
   const copiar=tipo==='cancion'?boton('copiar',ico(I_COPIAR,16)+' Copiar letra'):'';
-  const comentario=puedeComentarInterno()?boton('comentario',ic('edt',16)+' Comentario interno'):'';
+  const comentario=puedeComentarInterno()?boton('comentario',ico(I_COMENTARIO,16)+' Comentario'):'';
   const deAlbum=editable&&tipo==='album'?boton('nombre','Editar nombre')+boton('artista','Editar artista')+boton('foto','Editar foto del \u00e1lbum'):(editable&&tipo==='carpeta'?boton('nombre','Editar nombre'):'');
   const aCarpeta=editable&&tipo==='cancion'&&(carpetasDe(albDe).length||o.carpetaId)?boton('carpeta',ico(I_CARPETA,16)+' Mover a carpeta'):'';
   const ocultar=ocultarBtn?boton('ocultar',o.oculto?'Mostrar a todos':'Ocultar de los dem\u00e1s'):'';
@@ -187,7 +203,7 @@ function menuDe(tipo,o,cont,titulo,editable,ocultarBtn){
 }
 
 // item: dibuja UN álbum o UNA canción (como tarjeta o como fila, según la vista).
-function item(tipo,o,cont,arrastrable){
+function item(tipo,o,cont,arrastrable,mueveOrden=arrastrable){
   const esAlbum=tipo==='album',alb=esAlbum?o:E.albumes.find(a=>a.id===o.albumId);
   const titulo=esAlbum?o.nombre:o.titulo,lista=PREF.vista==='lista';
   const editable=puedeEditarAlbum(alb),puedeArrastrar=arrastrable&&editable;
@@ -195,11 +211,13 @@ function item(tipo,o,cont,arrastrable){
   const icono=alb&&alb.foto?'':(esAlbum?ic('dsc',lista?22:40):ic('mus',lista?20:30));
   const n=esAlbum?E.canciones.filter(c=>c.albumId===o.id).length:0;
   const detalle=esAlbum?`<small>${n} ${n===1?'canci\u00f3n':'canciones'}</small>`:(cont==='busqueda'&&alb?`<small>${esc(alb.nombre)}</small>`:'');
+  const notaTxt=!esAlbum&&puedeComentarInterno()?(o.notaInterna||'').trim():'';
+  const notaCan=notaTxt?`<small style="color:var(--oro-texto)">Comentario: ${esc(notaTxt)}</small>`:'';
   const datos=`data-tipo="${tipo}" data-id="${o.id}" data-cont="${esc(cont)}" ${puedeArrastrar?'draggable="true"':''} role="button" tabindex="0"`;
   const menu=menuDe(tipo,o,cont,titulo,editable,ocultarBtn);
   const oc=esAlbum&&o.oculto?` <small style="color:var(--rojo)">(oculto)</small>`:'';
-  if(lista)return `<div class="fila2" ${datos}><div class="mini" ${fotoDe(alb)}>${icono}</div><b>${esc(titulo)}${oc}${detalle}</b>${menu}</div>`;
-  return `<div class="card" ${datos}><div class="foto" ${fotoDe(alb)}>${icono}</div><b>${esc(titulo)}${oc}</b>${detalle}${menu}</div>`;
+  if(lista)return `<div class="fila2" ${datos}><div class="mini" ${fotoDe(alb)}>${icono}</div><b>${esc(titulo)}${oc}${detalle}${notaCan}</b>${menu}</div>`;
+  return `<div class="card" ${datos}><div class="foto" ${fotoDe(alb)}>${icono}</div><b>${esc(titulo)}${oc}</b>${detalle}${notaCan}${menu}</div>`;
 }
 
 const claseLista=(chica)=>PREF.vista==='lista'?'lst':'grid'+(chica?' chico':'');
@@ -227,13 +245,16 @@ function htmlCarpeta(alb,c,edita){
   return `<div class="card" ${datos}><div class="foto carp">${ico(I_CARPETA,40)}</div><b>${esc(c.nombre)}</b>${det}${menu}</div>`;
 }
 
-// htmlComentarioAlbum: bloque visible solo para admin / editor-admin al abrir un álbum (o carpeta).
+// htmlComentarioAlbum: botón al lado del título (sin cuadro si no hay texto) y barra si ya tiene comentario.
 function htmlComentarioAlbum(alb,car){
-  if(!puedeComentarInterno()||!alb)return '';
+  if(!puedeComentarInterno()||!alb)return {boton:'',barra:''};
   const obj=car||alb,texto=(obj.notaInterna||'').trim();
   const tipo=car?'carpeta':'album',id=car?car.id:alb.id,cont=car?('car:'+alb.id):('alb:'+artistaDe(alb));
-  const etiqueta=car?`Comentario interno · Carpeta «${esc(car.nombre)}»`:`Comentario interno · Álbum «${esc(alb.nombre)}»`;
-  return `<div class="nota-int"><div><b>${etiqueta}</b><p>${texto?esc(texto):'Sin comentario todavía.'}</p></div><button type="button" class="sec" data-acc="comentario" data-tipo="${tipo}" data-id="${esc(id)}" data-cont="${esc(cont)}">${texto?'Editar':'Añadir'}</button></div>`;
+  const attrs=`data-acc="comentario" data-tipo="${tipo}" data-id="${esc(id)}" data-cont="${esc(cont)}"`;
+  const boton=texto?'':`<button type="button" class="btn-com" ${attrs} title="A\u00f1adir comentario" aria-label="A\u00f1adir comentario">${ico(I_COMENTARIO,17)}<span class="tt">A\u00f1adir comentario</span></button>`;
+  const etiqueta=car?`Comentario · Carpeta \u00ab${esc(car.nombre)}\u00bb`:`Comentario · \u00c1lbum \u00ab${esc(alb.nombre)}\u00bb`;
+  const barra=texto?`<div class="nota-int"><div><b>${etiqueta}</b><p>${esc(texto)}</p></div><button type="button" class="sec" ${attrs}>Editar</button></div>`:'';
+  return {boton,barra};
 }
 
 // htmlAlbum: las carpetas y canciones de un álbum abierto (o de una de sus carpetas).
@@ -244,12 +265,12 @@ function htmlAlbum(alb){
   const canciones=ordenar(E.canciones.filter(c=>c.albumId===alb.id&&carDe(c,alb)===(car?car.id:'')),PREF.ordenCanciones,c=>c.titulo);
   let carpetas=[...carps];
   if(PREF.ordenCanciones==='az')carpetas.sort((a,b)=>alfa(a.nombre,b.nombre));else if(PREF.ordenCanciones==='za')carpetas.sort((a,b)=>alfa(b.nombre,a.nombre));
-  const cab=`<div class="ruta"><button class="sec" data-volver>${ic('lft',16)} ${car?esc(alb.nombre):'\u00c1lbumes'}</button><div><h2>${esc(car?car.nombre:alb.nombre)}</h2>${car?`<small>${esc(alb.nombre)}</small>`:(artistaDe(alb)?`<small>${esc(artistaDe(alb))}</small>`:'')}</div></div>`;
-  const nota=htmlComentarioAlbum(alb,car);
+  const com=htmlComentarioAlbum(alb,car);
+  const cab=`<div class="ruta"><button class="sec" data-volver aria-label="Volver" title="Volver">${ic('lft',16)}</button><div><h2>${esc(car?car.nombre:alb.nombre)}</h2>${car?`<small>${esc(alb.nombre)}</small>`:(artistaDe(alb)?`<small>${esc(artistaDe(alb))}</small>`:'')}</div>${com.boton}</div>`;
   const cont='can:'+alb.id+'|'+(car?car.id:'');
-  const filas=canciones.map(c=>item('cancion',c,cont,manual||carps.length>0)).join('')+(car?'':carpetas.map(c=>htmlCarpeta(alb,c,edita)).join(''));   // canciones primero, carpetas al final, todo junto
+  const filas=canciones.map(c=>item('cancion',c,cont,manual||carps.length>0,manual)).join('')+(car?'':carpetas.map(c=>htmlCarpeta(alb,c,edita)).join(''));   // canciones primero, carpetas al final, todo junto
   const cuerpo=filas?`<div class="${claseLista(true)}">${filas}</div>`:`<p class="vacio">${car?'Esta carpeta a\u00fan no tiene canciones.':'Este \u00e1lbum a\u00fan no tiene canciones.'}</p>`;
-  return cab+nota+cuerpo;
+  return cab+com.barra+cuerpo;
 }
 
 // coincide: ¿esta canción coincide con lo que escribiste en el buscador?
@@ -384,7 +405,7 @@ function alHacerClic(e){
   const grupo=t.closest('[data-grupo]');                               // plegar o desplegar un artista
   if(grupo){const k=grupo.dataset.grupo,i=PREF.plegados.indexOf(k);if(i>=0)PREF.plegados.splice(i,1);else PREF.plegados.push(k);guardarPreferencias();return pintarContenido()}
   if(t.closest('[data-volver]')){if(carpetaAbierta)carpetaAbierta=null;else albumAbierto=null;return pintarContenido()}
-  const accion=t.closest('[data-acc]');                                // botones del menú ⋮ y del bloque de comentario
+  const accion=t.closest('[data-acc]');                                // botones del menú ⋮ y del comentario
   if(accion){const d=accion.dataset;hacer(d.acc,d.tipo,d.id,d.cont);const det=accion.closest('details');if(det)det.removeAttribute('open');return}
   if(t.closest('summary'))return;                                      // abrir el menú ⋮ no abre el elemento
   const it=t.closest('[data-tipo][data-id]');                          // clic en un álbum o canción
@@ -403,28 +424,28 @@ function editarComentario(tipo,id,cont){
     const albId=cont&&cont.startsWith('car:')?cont.slice(4):albumAbierto;
     const a=E.albumes.find(x=>x.id===albId);if(!a)return;
     const carps=carpetasDe(a),c=carps.find(x=>x.id===id);if(!c)return;
-    return formularioComentario('Comentario de carpeta · '+c.nombre,c.notaInterna||'',txt=>{
+    return formularioComentario('Comentario · '+c.nombre,c.notaInterna||'',txt=>{
       guardar('albumes',a.id,{carpetas:carps.map(x=>x.id===id?{...x,notaInterna:txt||null}:x)});
       aviso('Comentario guardado.');
     });
   }
   if(tipo==='album'){
     const alb=E.albumes.find(a=>a.id===id);if(!alb)return;
-    return formularioComentario('Comentario de \u00e1lbum · '+alb.nombre,alb.notaInterna||'',txt=>{
+    return formularioComentario('Comentario · '+alb.nombre,alb.notaInterna||'',txt=>{
       guardar('albumes',alb.id,{notaInterna:txt||null});
       aviso('Comentario guardado.');
     });
   }
   if(tipo==='cancion'){
     const can=E.canciones.find(c=>c.id===id);if(!can)return;
-    return formularioComentario('Comentario de canci\u00f3n · '+can.titulo,can.notaInterna||'',txt=>{
+    return formularioComentario('Comentario · '+can.titulo,can.notaInterna||'',txt=>{
       guardar('canciones',can.id,{notaInterna:txt||null});
       aviso('Comentario guardado.');
     });
   }
 }
 
-// hacer: ejecuta una acción del menú ⋮ o del comentario interno.
+// hacer: ejecuta una acción del menú ⋮ o del comentario.
 function hacer(acc,tipo,id,cont){
   if(acc==='comentario')return editarComentario(tipo,id,cont);
   if(tipo==='carpeta'){                                            // acciones de una carpeta
@@ -539,7 +560,7 @@ function formulario(titulo,campos,alAceptar){
 
 function formularioComentario(titulo,valorActual,alGuardar){
   const o=modal(`<div class="mh"><h2>${esc(titulo)}</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div>`
-    +`<label class="fl2" style="margin-bottom:12px">Comentario interno (solo admin y editor-admin)<textarea id="f_nota" rows="4" style="width:100%;resize:vertical" placeholder="Ej. Faltan acordes en el coro, revisar tono...">${esc(valorActual||'')}</textarea></label>`
+    +`<label class="fl2" style="margin-bottom:12px">Comentario<textarea id="f_nota" rows="4" style="width:100%;resize:vertical" placeholder="Ej. Faltan acordes en el coro, revisar tono...">${esc(valorActual||'')}</textarea></label>`
     +'<div class="barra" style="justify-content:flex-end;margin:6px 0 0"><button class="sec" data-cx>Cancelar</button><button id="ok">Guardar</button></div>');
   const aceptar=()=>{const txt=$('#f_nota',o).value.trim();o.remove();alGuardar(txt)};
   o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.cx!=null)o.remove();else if(b.id==='ok')aceptar()};
