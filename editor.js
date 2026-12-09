@@ -47,7 +47,7 @@ export function forzarCierre(){        // cierra el editor sin guardar (por ejem
 
 // ---------- ESTILOS del editor ----------
 const st=document.createElement('style');
-st.textContent=`#editor.ed{background:var(--ed-fondo);padding:0 16px 16px}
+st.textContent=`#editor.ed{background:var(--ed-fondo);padding:0 16px 16px;overflow-x:clip}
 html:has(#editor.ed),html:has(#editor.ed) body{overflow:hidden}
 .tb{position:sticky;top:0;z-index:3;background:color-mix(in srgb,var(--ed-fondo) 91%,transparent);backdrop-filter:blur(6px);margin:0 -16px;padding:14px 16px 8px;border-bottom:1px solid var(--linea-2)}
 .pg{background:linear-gradient(90deg,#f1f3f8 0,#f1f3f8 34px,#fff 34px);max-width:794px;min-height:1123px;margin:10px auto 40px;padding:48px 56px;box-shadow:0 2px 14px #0003;font-size:16px;line-height:var(--lh,1.35);font-family:sans-serif;color:#1d2233;--azul:var(--azul-base);--azul-tx:var(--azul-base);--tx:var(--tx-base);--gris:var(--gris-base);--linea:var(--linea-base);--oro-texto:var(--oro-texto-base)}
