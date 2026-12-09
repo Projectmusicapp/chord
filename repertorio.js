@@ -85,6 +85,7 @@ const fechaCorta=f=>{if(!f)return'Sin fecha';const [y,m,d]=f.split('-');return d
 let C=[],T=[],A=[],R=[],el=null,rep=null,tm=null;
 let pestana='misa';try{const p=localStorage.getItem('pestanaRep');if(p==='evento'||p==='milista')pestana=p}catch(e){}   // pestaña Misas | Mi lista | Eventos de la lista
 let RL=[],ML=null,momento='',ov={};      // RL: todos los repertorios (incluye «Mi lista»); ML: id de la lista abierta; ov: canciones recién cambiadas, mientras llega la copia de Firebase
+let CA=[],carpetaAbierta=null;   // CARPETAS: CA = carpetas (ya filtradas por misión y ocultas, ver estado.js) · carpetaAbierta = la que se está viendo en la lista (null = fuera de carpetas). Van aquí arriba porque alCambiar() las usa nada más cargar.
 const yo=()=>{const s=sesion();return s?s.id:null};
 const esDeUsuario=()=>nivelActivo()==='usuario';
 const esMio=r=>!!r.duenoId&&r.duenoId===yo();
@@ -146,7 +147,6 @@ function flush(){clearTimeout(tm);tm=null;if(rep){const {id,...d}=rep;guardar('r
 const MAX_PROF=3;
 const I_CARPETA='<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>';
 const I_CARPETA_MAS=I_CARPETA+'<path d="M12 10.5v5M9.5 13h5"/>';
-let CA=[],carpetaAbierta=null;          // CA: carpetas (ya filtradas por misión y ocultas, ver estado.js) · carpetaAbierta: la que se está viendo en la lista (null = fuera de carpetas)
 const visibleCar=c=>c.seccion==='milista'?esMio(c):(!c.privado||esMio(c));          // las de Mi lista y las privadas (de un Usuario) son solo de su dueño
 const carEditable=c=>c.seccion==='milista'||!esDeUsuario()||esMio(c);             // un Usuario solo toca las suyas
 const efCar=r=>r.carpetaId&&CA.some(c=>c.id===r.carpetaId&&visibleCar(c))?r.carpetaId:null;   // carpeta válida de un repertorio (si ya no existe, queda fuera de carpetas)
