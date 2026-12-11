@@ -849,9 +849,19 @@ export function abrir(s,alCerrar,opc={}){
   };
   document.addEventListener('selectionchange',sc);
   // Teclado en pantalla (celular): la barra de abajo sube para quedar encima del teclado
-  const vv=window.visualViewport;
-  const ajKb=()=>{if(vv)ov.style.setProperty('--kb',Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop))+'px')};
-  if(vv){vv.addEventListener('resize',ajKb);vv.addEventListener('scroll',ajKb);ajKb()}
+  // Chrome (API VirtualKeyboard): el teclado se superpone y se lee su altura exacta; visualViewport queda de respaldo
+  const vv=window.visualViewport,vk=navigator.virtualKeyboard;
+  const ajKb=()=>{
+    let h=0;
+    if(vk&&vk.boundingRect)h=Math.round(vk.boundingRect.height)||0;
+    if(vv)h=Math.max(h,Math.round(innerHeight-vv.height-vv.offsetTop)||0);
+    ov.style.setProperty('--kb',Math.max(0,h)+'px');
+  };
+  const ajKbTarde=()=>{setTimeout(ajKb,120);setTimeout(ajKb,400)};   // el teclado tarda en animarse: se vuelve a medir
+  if(vk){try{vk.overlaysContent=true;vk.addEventListener('geometrychange',ajKb)}catch(_){}}
+  if(vv){vv.addEventListener('resize',ajKb);vv.addEventListener('scroll',ajKb)}
+  ov.addEventListener('focusin',ajKbTarde);ov.addEventListener('focusout',ajKbTarde);
+  ajKb();
   // Botón «atrás» del navegador / del celular: cierra el editor y vuelve al lugar anterior (sin ir a otra pantalla)
   let entradaNav=false;
   const alAtras=()=>{
@@ -860,7 +870,7 @@ export function abrir(s,alCerrar,opc={}){
     if(!soloLectura){leer();if(snapFull()!==inicial&&!confirm('\u00bfDescartar los cambios?')){try{history.pushState({editorCancion:1},'',location.href);entradaNav=true}catch(_){}return}}
     cerrar();
   };
-  limpieza=()=>{document.removeEventListener('selectionchange',sc);clearTimeout(reloj);window.removeEventListener('popstate',alAtras);if(vv){vv.removeEventListener('resize',ajKb);vv.removeEventListener('scroll',ajKb)}};
+  limpieza=()=>{document.removeEventListener('selectionchange',sc);clearTimeout(reloj);window.removeEventListener('popstate',alAtras);if(vv){vv.removeEventListener('resize',ajKb);vv.removeEventListener('scroll',ajKb)}if(vk){try{vk.removeEventListener('geometrychange',ajKb);vk.overlaysContent=false}catch(_){}}};
   const cerrar=()=>{const volver=entradaNav;entradaNav=false;limpieza();limpieza=null;ed=null;ov.remove();if(volver){try{history.back()}catch(_){}}if(alCerrar)alCerrar()};
   try{history.pushState({editorCancion:1},'',location.href);entradaNav=true}catch(_){}
   window.addEventListener('popstate',alAtras);
