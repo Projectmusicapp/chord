@@ -212,7 +212,7 @@ function item(tipo,o,cont,arrastrable,mueveOrden=arrastrable){
   const n=esAlbum?E.canciones.filter(c=>c.albumId===o.id).length:0;
   const detalle=esAlbum?`<small>${n} ${n===1?'canci\u00f3n':'canciones'}</small>`:(cont==='busqueda'&&alb?`<small>${esc(alb.nombre)}</small>`:'');
   const notaTxt=!esAlbum&&puedeComentarInterno()?(o.notaInterna||'').trim():'';
-  const notaCan=notaTxt?`<small style="color:var(--oro-texto)">Comentario: ${esc(notaTxt)}</small>`:'';
+  const notaCan=notaTxt?`<small style="color:var(--oro-texto)">${esc(notaTxt)}</small>`:'';
   const datos=`data-tipo="${tipo}" data-id="${o.id}" data-cont="${esc(cont)}" ${puedeArrastrar?'draggable="true"':''} role="button" tabindex="0"`;
   const menu=menuDe(tipo,o,cont,titulo,editable,ocultarBtn);
   const oc=esAlbum&&o.oculto?` <small style="color:var(--rojo)">(oculto)</small>`:'';
