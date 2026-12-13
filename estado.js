@@ -16,7 +16,10 @@
 // =====================================================================
 import {escuchar,escucharPropio,guardar,visibleBiblioteca,nivelActivo} from "./base.js";
 
-export const E={albumes:[],canciones:[],etiquetas:[],repertorios:[],carpetas:[]};
+export const E={albumes:[],canciones:[],etiquetas:[],repertorios:[],carpetas:[],usuarios:[],notificaciones:[],ocupaciones:[],ocupacionesListas:false};
+
+// Cuentas: las lee usuarios.js (una sola vez) y las publica aquí para que otras pantallas (p. ej. escalas.js) las usen.
+export function publicarUsuarios(lista){E.usuarios=lista;avisar()}
 
 // ---------- Lista de quienes quieren enterarse de los cambios ----------
 const oyentes=[];
@@ -45,6 +48,9 @@ escuchar('canciones',l=>{crudoCanciones=l;recalcularBiblioteca()});
 addEventListener('ambitocambio',recalcularBiblioteca);
 
 // ---------- Escuchar Firebase ----------
+// Avisos para una cuenta (los crea escalas.js al asignar a alguien a un equipo; se muestran en Novedades de Inicio, ver usuarios.js).
+// Campos: {usuarioId, titulo, sub, creadoEn}
+escuchar('notificaciones',l=>{E.notificaciones=l;avisar()});
 escuchar('etiquetas',l=>{
   E.etiquetas=l.sort((a,b)=>a.nombre.localeCompare(b.nombre));
   if(!l.length)ETIQUETAS_BASE.forEach(n=>guardar('etiquetas','b-'+n.toLowerCase().replace(/\W+/g,'-'),{nombre:n}));   // crea las etiquetas base si no hay ninguna
@@ -74,3 +80,11 @@ function recalcularRepertorios(){
 }
 escucharPropio('repertorios',l=>{crudoRep=l;recalcularRepertorios()});
 escucharPropio('carpetas',l=>{crudoCar=l;recalcularRepertorios()});
+
+// Ocupaciones de las personas de Escalas (Voz, Salmo, Guitarra...): de cada misión, ordenadas por el campo «orden».
+// Campos: {nombre, orden}. escalas.js las crea la primera vez, y las edita desde «Gestionar personas».
+escucharPropio('ocupaciones',l=>{
+  E.ocupaciones=l.slice().sort((a,b)=>(a.orden||0)-(b.orden||0)||String(a.nombre||'').localeCompare(String(b.nombre||'')));
+  E.ocupacionesListas=true;
+  avisar();
+});

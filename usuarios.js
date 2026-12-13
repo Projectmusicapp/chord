@@ -46,7 +46,7 @@
 import {aplicarTema,temaVigente,$,esc,guardar,crear,eliminar,escuchar,vistas,ic,modal,aviso,imagen,sesion,establecerSesion,esNivelAdmin,esAdministrador,puedeEditar,configActual,hoyLargo,auth,cambiarMiClave,crearCuentaAuth,crearCuentaComoAdmin,eliminarCuentaAuthComoAdmin,enviarVerificacion,definirApariencia,refrescarCabecera,recargarUsuarioAuth,GENERAL,esNivelGeneral,rolesDe,espaciosDe,nivelEn,camposDeRoles,nivelActivo,espacioActual,ambitoActual,cambiarEspacio} from "./base.js";
 import {ventana as abrirRespaldo} from "./respaldo.js";
 import {salirEtiquetas} from "./etiquetas.js";   // registra la pantalla «Etiquetas» (#etiquetas) y la pestaña «Etiquetas» del panel «Configuración»
-import {E,alCambiar} from "./estado.js";
+import {E,alCambiar,publicarUsuarios} from "./estado.js";
 import {misionesCargadas,alCambiarMisiones,listaMisiones,misionPorId,etiquetaMision,PAISES,alfa,selectorBandera,activarSelectores,banderaHtml} from "./misiones.js";
 import {tarjetaLiturgica,alCambiarLiturgia} from "./liturgico.js";   // tiempo litúrgico (cuadro de Inicio)
 const NOMBRE_PAIS=Object.fromEntries(PAISES);
@@ -189,6 +189,7 @@ export const sinCuentas=()=>listo&&U.length===0;
 
 escuchar('usuarios',l=>{
   U=l;
+  publicarUsuarios(l);   // las comparte con otras pantallas (ver estado.js)
   if(!listo){listo=true;esperando.forEach(r=>r());esperando.length=0}
   if(el)pintar();
   pintarInicio();
@@ -945,7 +946,9 @@ function novedades(){
       foto:alb.foto||''                                    // la foto del álbum de la canción
     };
   }).filter(x=>x.creadoEn>=limite);
-  return [...cuentas,...canciones].sort((a,b)=>b.creadoEn-a.creadoEn).slice(0,6);
+  // Avisos para esta cuenta (p. ej. «Te asignaron a Equipo A»): duran 5 días como el resto
+  const avisos=(E.notificaciones||[]).filter(n=>n.usuarioId===actor.id).map(n=>({tipo:'cuenta',creadoEn:n.creadoEn||0,titulo:n.titulo,sub:n.sub})).filter(x=>x.creadoEn>=limite);
+  return [...cuentas,...avisos,...canciones].sort((a,b)=>b.creadoEn-a.creadoEn).slice(0,6);
 }
 
 function pintarInicio(){
