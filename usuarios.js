@@ -177,7 +177,10 @@ header .dd-usuario button:hover{background:var(--capa);filter:none}
 .menu-pop button:hover,.menu-pop button:focus-visible{filter:none;background:var(--capa)}
 .menu-pop button.peligro{color:var(--rojo,#C0392B)}
 .menu-pop hr{border:0;border-top:1px solid var(--linea);margin:4px 0;width:100%}
-.cf-panel{margin-top:14px}
+.cf-panel{margin-top:14px;min-width:0;max-width:100%}
+.cf-tabs.tabs{display:flex;flex-wrap:nowrap;gap:8px;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+.cf-tabs.tabs::-webkit-scrollbar{display:none}
+.cf-tabs.tabs button{flex:none;white-space:nowrap}
 [data-vista=configuracion] .seccfg:first-child{margin-top:0}`;
 document.head.append(st);
 
@@ -356,7 +359,7 @@ function ventanaTema(){
 }
 
 // iconoCfg: el icono de cada pestaña de Configuración (el mismo se usa en el panel de la foto)
-const iconoCfg=k=>({cuenta:()=>sv(PERSONA),usuarios:()=>ic('usr',18),etiquetas:()=>sv(ETIQUETA),tema:()=>sv(PALETA),administracion:()=>ic('cfg',18)}[k]||(()=>''))();
+const iconoCfg=k=>({cuenta:()=>sv(PERSONA),usuarios:()=>ic('usr',18),etiquetas:()=>sv(ETIQUETA),avisos:()=>sv(MEGAFONO),tema:()=>sv(PALETA),administracion:()=>ic('cfg',18)}[k]||(()=>''))();
 let alEscape=null,alCerrarHash=null;
 export function montarMenuUsuario(salir){
   const actor=sesion();
@@ -607,11 +610,12 @@ function abrirConfig(tab){
   if(location.hash==='#configuracion'){salirTabCfg(tabCfg);vistas.configuracion($('#app'))}
   else location.hash='configuracion';
 }
-const tabsCfg=()=>[['cuenta','Mi cuenta',true],['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
+const tabsCfg=()=>[['cuenta','Mi cuenta',true],['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['avisos','Avisos',puedePublicar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
 // salirTabCfg: limpia la suscripción/estado de la pestaña que se deja (reutilizan el «el» de Usuarios y el «zona» de Etiquetas).
 function salirTabCfg(t){
   if(t==='usuarios')el=null;
   else if(t==='etiquetas')salirEtiquetas();
+  else if(t==='avisos')salirAvisosTab();
 }
 vistas.configuracion=contenedor=>{
   tabCfg=tabPedida||'cuenta';tabPedida=null;
@@ -620,12 +624,15 @@ vistas.configuracion=contenedor=>{
     const tabs=tabsCfg();
     if(!tabs.some(t=>t[0]===tabCfg))tabCfg=tabs[0][0];
     $('.cf-tabs',contenedor).innerHTML=tabs.map(([k,n])=>`<button class="${tabCfg===k?'':'sec'}" role="tab" aria-selected="${tabCfg===k}" data-tab="${k}">${n}</button>`).join('');
+    const barra=$('.cf-tabs',contenedor),act=barra.querySelector('[aria-selected="true"]');   // las pestañas se deslizan de lado; la activa queda a la vista
+    if(act)barra.scrollLeft=Math.max(0,act.offsetLeft-(barra.clientWidth-act.offsetWidth)/2);
   };
   const pintarPanel=()=>{
     const panel=$('.cf-panel',contenedor);panel.innerHTML='';
     if(tabCfg==='cuenta')vistas.cuenta(panel);
     else if(tabCfg==='usuarios'){el=panel;pintar()}
     else if(tabCfg==='etiquetas')vistas.etiquetas(panel);
+    else if(tabCfg==='avisos')pintarAvisosTab(panel);
     else if(tabCfg==='tema'){panel.innerHTML=pintarTemaTab();cablearTemaTab(panel)}
     else if(tabCfg==='administracion'){panel.innerHTML=pintarAdministracion();cablearAdministracion(panel)}
   };
@@ -907,6 +914,401 @@ export function formEditar(u){
   o.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName!=='SELECT'){e.preventDefault();aceptar()}};
 }
 
+// =====================================================================
+//  AVISOS del Inicio (generales y de cada misión)
+//   · «Avisos» es una pestaña de Configuración (junto a Usuarios, Etiquetas y Tema), solo para quien publica.
+//     Ahí se crean, editan, comparten y eliminan los avisos; los formularios se abren en la misma pantalla.
+//   · En el Inicio aparece un bloque «Avisos» resaltado (solo lectura); si no hay avisos no se muestra nada.
+//   · Un aviso lleva título, mensaje opcional, enlaces (YouTube con miniatura) y una duración (o «hasta que lo borre»).
+//   · Publican: en el espacio general, el Administrador y su Editor; en una misión, la cuenta Misión y su Editor.
+//   · Los ven: el general, todas las cuentas; el de una misión, solo quienes trabajan en esa misión.
+//   · COMPARTIR: se envía a otro espacio como «pendiente»; allí lo Publican (con su propia duración) o lo Descartan.
+//   Datos: colección «avisos» (titulo, texto, enlaces[], dias, expiraEn, misionId, estado, autorId, autorNombre, deNombre, origenId).
+//   MAPA (Ctrl+F):  1. ESTILOS · 2. ENLACES · 3. DATOS Y PERMISOS · 4. DIBUJAR · 5. VENTANAS · 6. CLICS
+// =====================================================================
+
+// ---------------------------------------------------------------------
+// 1. ESTILOS
+// ---------------------------------------------------------------------
+const estiloAvisos=document.createElement('style');
+estiloAvisos.textContent=`.avisos{display:flex;flex-direction:column;gap:14px}
+.avs-h{display:flex;align-items:center;gap:10px}
+.avs-h h2{margin:0;font-size:20px;display:flex;align-items:center;gap:8px}
+.aviso{background:var(--blanco);border:1px solid var(--linea-2);border-radius:var(--r-l);box-shadow:var(--sombra-2);overflow:hidden;display:flex;flex-direction:column}
+.aviso.pend{border-style:dashed}
+.aviso.venc{opacity:.65}
+.av-cab{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 0}
+.av-ic{width:42px;height:42px;border-radius:50%;background:var(--oro);color:var(--sobre-oro);display:grid;place-items:center;flex:none}
+.av-cab>div{flex:1;min-width:0}
+.av-cab b{display:block;font-size:18px;line-height:1.25;color:var(--tx);word-break:break-word}
+.av-cab small{display:block;color:var(--gris);font-weight:600;margin-top:3px}
+.av-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.av-tag{display:inline-block;background:var(--blanco);color:var(--gris);border:1px solid var(--linea-2);border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700}
+.av-x{margin:0;padding:14px 18px 0;white-space:pre-wrap;word-break:break-word;color:var(--tx);font-size:15.5px;line-height:1.55}
+.av-medios{display:grid;gap:14px;padding:14px 18px 18px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),480px))}   /* 480px = ancho máximo de cada video / vista previa; si caben, se ponen uno al lado del otro; en el celular, uno por fila a todo el ancho */
+.av-yt{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r-m);overflow:hidden;background:#000;box-shadow:var(--sombra-1);cursor:pointer}
+.av-yt img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .15s}
+.av-yt .play{position:absolute;inset:0;display:grid;place-items:center}
+.av-yt .play span{width:76px;height:52px;border-radius:15px;background:#ff0000;display:grid;place-items:center;box-shadow:0 3px 14px #0007}
+.av-yt:hover img{filter:brightness(.85)}
+.av-yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.av-abrir{display:inline-flex;align-items:center;gap:6px;margin-top:6px;color:var(--gris);font-weight:700;font-size:13px;text-decoration:none}
+.av-abrir:hover{text-decoration:underline}
+.av-pv{display:block;border:1px solid var(--linea-2);border-radius:var(--r-m);overflow:hidden;background:var(--blanco);text-decoration:none;color:var(--tx);box-shadow:var(--sombra-1)}
+.av-pv:hover{box-shadow:var(--sombra-2)}
+.av-pvi{aspect-ratio:16/9;display:grid;place-items:center;background-size:cover;background-position:center;background-repeat:no-repeat}
+.av-pvi.con .av-pvlogo{display:none}
+.av-pvlogo .av-lgo{box-shadow:0 4px 16px #0003}
+.av-pvt{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--linea-2)}
+.av-pvt div{flex:1;min-width:0}
+.av-pvt b{display:block;font-size:14px}
+.av-pvt small{display:block;color:var(--gris);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av-pvt em{font-style:normal;font-weight:700;font-size:13px;color:var(--gris);white-space:nowrap}
+.av-lgo{display:inline-grid;place-items:center;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px #0000001f}
+.av-lgo svg{display:block}
+.av-ac{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--linea-2);padding:12px 18px;background:var(--suave)}
+.av-ac button{height:34px;min-height:0;padding:0 13px;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.avw-res{display:flex;flex-wrap:wrap;gap:8px}
+.avw-res span{background:var(--blanco);border:1px solid var(--linea-2);border-radius:999px;padding:4px 13px;font-size:13px;font-weight:700;color:var(--tx)}
+.avw-sec{display:flex;flex-direction:column;gap:14px}
+.avw-sec h3{margin:0;display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--gris)}
+.avw-sec h3 span{background:var(--blanco);border:1px solid var(--linea-2);border-radius:999px;padding:0 9px;font-size:12px}
+.avw-vacio{text-align:center;padding:64px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--gris)}
+.avw-vacio .av-ic{width:64px;height:64px}
+.avw-vacio h3{margin:0;color:var(--tx);font-size:19px}
+.avw-vacio p{margin:0 0 6px;max-width:420px}
+.avp-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.avp-cab h2{margin:0;font-size:20px}
+.avp-cab small{display:block;color:var(--gris);margin-top:2px}
+.avp-cab button{display:inline-flex;align-items:center;gap:7px}
+.avp-lista{display:flex;flex-direction:column;gap:24px}
+.avp,.avp-form,.avp-form .fl2{min-width:0;max-width:100%}
+.avp{overflow-x:clip}
+.avp-form input,.avp-form select,.avp-form textarea{max-width:100%;box-sizing:border-box}
+.avp-form{max-width:680px}
+.avp-vol{display:inline-flex;align-items:center;gap:6px;margin-bottom:14px}
+.avf-ls{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:6px 0}   /* minmax(0,…): un enlace largo se recorta con «…» en vez de ensanchar la pantalla */
+.avf-fila{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;background:var(--suave);border-radius:8px;padding:4px 4px 4px 6px}
+.avf-fila a{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx);text-decoration:none;font-size:13px}
+.avf-fila button{width:28px;height:28px;min-height:0;min-width:0;padding:0;background:transparent;color:var(--gris);box-shadow:none;font-size:19px;line-height:1}
+.avf-in{display:flex;gap:6px}.avf-in input{flex:1;min-width:0}
+.avf-sh{display:grid;gap:8px;margin:8px 0 12px}
+.avf-sh label{display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer}
+.avf-nota{margin:4px 0 12px;color:var(--gris);font-size:13px}`;
+document.head.append(estiloAvisos);
+
+const MEGAFONO='<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 6a9 9 0 010 12"/>';
+const ENVIAR='<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>';
+const MEGAMAS='<path d="M3 9.5v3a1 1 0 001 1h2l4 3.5V5L6 8.5H4a1 1 0 00-1 1z"/><path d="M14 8a4.5 4.5 0 010 5"/><path d="M18 14.5v6M15 17.5h6"/>';   // megáfono con «+»
+const LAPIZ='<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>';
+
+// ---------------------------------------------------------------------
+// 2. ENLACES  (solo http/https; YouTube con miniatura)
+// ---------------------------------------------------------------------
+const MAX_ENL=8;
+const SITIOS=[
+  {n:'YouTube',re:/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/,bg:'#ff0000',g:'<path d="M9.5 7.8v8.4l7-4.2z" fill="#fff"/>'},
+  {n:'Spotify',re:/(^|\.)(spotify\.com|spotify\.link|spoti\.fi)$/,bg:'#1db954',g:'<path d="M6 9.4c4.1-1.2 8.7-.9 12.2 1.2M6.9 12.9c3.4-.9 6.9-.6 9.8 1.1M7.7 16.2c2.6-.6 5.2-.4 7.5.9" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/>'},
+  {n:'Drive',re:/^(drive|docs)\.google\.com$/,bg:'#fff',g:'<path d="M8.6 3.5h6.8l6 10.4h-6.8z" fill="#fbbc04"/><path d="M8.6 3.5l-6 10.4 3.4 5.9 6-10.4z" fill="#0f9d58"/><path d="M6 19.8h12.8l3.4-5.9H9.4z" fill="#4285f4"/>'},
+  {n:'Instagram',re:/(^|\.)(instagram\.com|instagr\.am)$/,bg:'linear-gradient(45deg,#f9ce34,#ee2a7b 55%,#6228d7)',g:'<rect x="5.2" y="5.2" width="13.6" height="13.6" rx="4" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="16.3" cy="7.7" r="1" fill="#fff"/>'},
+  {n:'Facebook',re:/(^|\.)(facebook\.com|fb\.com|fb\.watch)$/,bg:'#1877f2',g:'<path d="M13.5 20v-6.5h2.2l.4-2.7h-2.6V9.1c0-.8.3-1.3 1.4-1.3h1.3V5.4c-.2 0-1-.1-1.9-.1-2 0-3.3 1.2-3.3 3.4v2.1H8.8v2.7H11V20z" fill="#fff"/>'}
+];
+const normalizaUrl=t=>{
+  let u=String(t==null?'':t).trim();
+  if(!u||u.length>600||/\s/.test(u))return null;
+  if(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(u)&&!/^https?:\/\//i.test(u))return null;   // javascript:, data:, mailto:... no se aceptan
+  u=u.replace(/^\/\//,'');
+  if(!/^https?:\/\//i.test(u))u='https://'+u;
+  try{const x=new URL(u);if(!/^https?:$/.test(x.protocol)||!/\./.test(x.hostname)||x.username||x.password)return null;return x.href}catch(e){return null}
+};
+// ytId: el código de un video de YouTube (11 caracteres) o '' si el enlace no es de un video
+const ytId=url=>{
+  try{
+    const u=new URL(url),h=u.hostname.replace(/^www\.|^m\./,'');let id='';
+    if(h==='youtu.be')id=u.pathname.slice(1).split('/')[0];
+    else if(/(^|\.)youtube(-nocookie)?\.com$/.test(h)){
+      if(u.pathname==='/watch')id=u.searchParams.get('v')||'';
+      else{const m=u.pathname.match(/^\/(?:embed|shorts|live|v)\/([^/?]+)/);if(m)id=m[1]}
+    }
+    return /^[\w-]{11}$/.test(id)?id:'';
+  }catch(e){return ''}
+};
+const sitioDe=url=>{
+  let host='';try{host=new URL(url).hostname.replace(/^www\./,'')}catch(e){}
+  const corto=String(url).replace(/^https?:\/\/(www\.)?/i,'').replace(/\/$/,'');
+  const k=SITIOS.find(x=>x.re.test(host));
+  return k?{n:k.n,bg:k.bg,g:k.g,corto}:{n:host||'Enlace',bg:'#6b7280',g:'<path d="M10 13a4 4 0 005.7 0l2.4-2.4a4 4 0 00-5.7-5.7L11.3 6M14 11a4 4 0 00-5.7 0l-2.4 2.4a4 4 0 005.7 5.7l1.1-1.1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>',corto};
+};
+const insignia=(k,px)=>`<span class="av-lgo" style="width:${px}px;height:${px}px;background:${k.bg}"><svg viewBox="0 0 24 24" width="${Math.round(px*.72)}" height="${Math.round(px*.72)}" aria-hidden="true">${k.g}</svg></span>`;
+
+// ---------------------------------------------------------------------
+// 3. DATOS Y PERMISOS
+// ---------------------------------------------------------------------
+const DIA=86400000;
+let AV=[];                                   // todos los avisos de la base de datos (se filtran al mostrarlos)
+const escuchas=[];
+const alCambiarAvisos=fn=>escuchas.push(fn);
+const avisarCambio=()=>escuchas.forEach(f=>{try{f()}catch(e){console.error(e)}});
+escuchar('avisos',l=>{AV=l;avisarCambio()});
+addEventListener('ambitocambio',avisarCambio);
+
+// ¿Quién publica? En el espacio general: Administrador y su Editor. En una misión: la cuenta Misión y su Editor.
+const puedePublicar=()=>ambitoActual()===null?esNivelAdmin():puedeEditar();
+const esMio=a=>(a.misionId||null)===ambitoActual();          // el aviso es del espacio donde trabajo ahora
+const gestiona=a=>esMio(a)&&puedePublicar();                 // puedo editarlo, compartirlo o borrarlo
+const vigente=a=>!a.expiraEn||a.expiraEn>Date.now();
+const nombreEspacioAviso=()=>{const id=ambitoActual();if(id===null)return 'General';const m=misionPorId(id);return m?m.nombre:'Otra misión'};
+
+// visibles: los avisos que ve esta cuenta ahora (los pendientes primero, luego los más nuevos)
+function visibles(){
+  const pub=puedePublicar();
+  return AV.filter(a=>{
+    if(a.estado==='pendiente')return pub&&esMio(a);          // un aviso compartido espera la decisión de quien publica en ese espacio
+    if(!(!(a.misionId||null)||esMio(a)))return false;       // general: todos · de misión: solo esa misión
+    return vigente(a)||gestiona(a);                          // los vencidos solo los ve (atenuados) quien los gestiona
+  }).sort((a,b)=>((b.estado==='pendiente')-(a.estado==='pendiente'))||((b.creadoEn||0)-(a.creadoEn||0)));
+}
+
+// ---------------------------------------------------------------------
+// 4. DIBUJAR
+//   tarjeta(a,gestion): un aviso. Arriba el título, en medio los detalles y abajo los medios en grande:
+//   el video de YouTube (con miniatura; al tocarlo se reproduce ahí mismo) o la vista previa de cualquier otra página.
+//   gestion=true (solo en la ventana «Avisos») agrega los botones Editar / Compartir / Eliminar.
+// ---------------------------------------------------------------------
+const fechaCorta=ms=>new Date(ms).toLocaleDateString('es',{day:'numeric',month:'short'});
+const textoDuracion=d=>d?(d===1?'1 día':d===7?'1 semana':d===30?'1 mes':d+' días'):'hasta que lo borres';
+const FLECHA='<path d="M7 17L17 7M8 7h9v9"/>';
+
+// Vista previa de enlaces que no son de YouTube: Drive usa su propia miniatura; el resto se pide a un servicio de vistas previas.
+// Si no se logra, queda el banner con el logo del sitio (nunca se rompe nada).
+const cacheMini=new Map();
+const driveId=u=>{
+  try{const x=new URL(u);if(!/^(drive|docs)\.google\.com$/.test(x.hostname))return '';
+    const m=x.pathname.match(/\/d\/([\w-]{15,})/);return m?m[1]:(x.searchParams.get('id')||'').replace(/[^\w-]/g,'')}catch(e){return ''}
+};
+function miniatura(u){
+  if(cacheMini.has(u))return cacheMini.get(u);
+  const p=(async()=>{
+    const d=driveId(u);if(d)return 'https://drive.google.com/thumbnail?id='+d+'&sz=w1000';
+    try{
+      const r=await fetch('https://api.microlink.io/?url='+encodeURIComponent(u));
+      if(!r.ok)return '';
+      const j=await r.json(),im=j&&j.data&&j.data.image&&j.data.image.url;
+      return /^https:\/\//i.test(im||'')?im:'';
+    }catch(e){return ''}
+  })();
+  cacheMini.set(u,p);return p;
+}
+function cargarMiniaturas(raiz){
+  if(!raiz)return;
+  raiz.querySelectorAll('[data-pv]:not([data-ok])').forEach(a=>{
+    a.dataset.ok='1';
+    miniatura(a.dataset.pv).then(src=>{
+      if(!src||!a.isConnected)return;
+      const im=new Image();
+      im.onload=()=>{const f=a.querySelector('.av-pvi');if(f){f.style.backgroundImage='url("'+src.replace(/"/g,'%22')+'")';f.classList.add('con')}};
+      im.referrerPolicy='no-referrer';im.src=src;
+    });
+  });
+}
+
+function tarjeta(a,gestion){
+  const gest=gestion&&gestiona(a),pend=a.estado==='pendiente',venc=!pend&&!vigente(a);
+  const enlaces=(Array.isArray(a.enlaces)?a.enlaces:[]).map(normalizaUrl).filter(Boolean);
+  const yt=enlaces.map(u=>({u,id:ytId(u)})).filter(x=>x.id),otros=enlaces.filter(u=>!ytId(u));
+  let meta;
+  if(pend)meta=`Compartido por ${esc(a.deNombre||a.autorNombre||'otro espacio')} · al publicarlo durará ${esc(textoDuracion(a.dias))}`;
+  else{
+    meta=a.creadoEn?fechaCorta(a.creadoEn):'';
+    if(gest)meta+=(meta?' · ':'')+(a.expiraEn?(venc?'Venció el ':'Vence el ')+fechaCorta(a.expiraEn):'Sin vencimiento');
+  }
+  const tags=[pend?'Pendiente':'',venc?'Vencido':'',(!(a.misionId||null)&&ambitoActual()!==null)?'General':''].filter(Boolean);
+  const botones=!gest?'':(pend
+    ?`<button type="button" data-av="publicar" data-id="${esc(a.id)}">${ic('pls',15)} Publicar</button><button type="button" class="sec" data-av="editar" data-id="${esc(a.id)}">${sv(LAPIZ,15)} Editar</button><button type="button" class="sec" data-av="eliminar" data-id="${esc(a.id)}">${ic('trs',15)} Descartar</button>`
+    :`<button type="button" class="sec" data-av="editar" data-id="${esc(a.id)}">${sv(LAPIZ,15)} Editar</button><button type="button" class="sec" data-av="compartir" data-id="${esc(a.id)}">${sv(ENVIAR,15)} Compartir</button><button type="button" class="sec" data-av="eliminar" data-id="${esc(a.id)}">${ic('trs',15)} Eliminar</button>`);
+  const videos=yt.map(x=>`<div><div class="av-yt" data-yt="${x.id}" role="button" tabindex="0" aria-label="Reproducir el video"><img src="https://i.ytimg.com/vi/${x.id}/hqdefault.jpg" alt="Miniatura del video" loading="lazy"><span class="play"><span>${sv('<path d="M9.5 7.8v8.4l7-4.2z" fill="#fff" stroke="none"/>',34)}</span></span></div><a class="av-abrir" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">Abrir en YouTube ${sv(FLECHA,14)}</a></div>`);
+  const paginas=otros.map(u=>{const k=sitioDe(u);return `<a class="av-pv" href="${esc(u)}" target="_blank" rel="noopener noreferrer" data-pv="${esc(u)}"><div class="av-pvi" style="${k.bg.startsWith('linear')?'background-image:'+k.bg:'background-color:'+(k.n==='Drive'?'#e8f0fe':k.bg)}"><span class="av-pvlogo">${insignia(k,64)}</span></div><div class="av-pvt">${insignia(k,26)}<div><b>${esc(k.n)}</b><small>${esc(k.corto)}</small></div><em>Abrir ${sv(FLECHA,13)}</em></div></a>`});
+  const medios=[...videos,...paginas];
+  return `<article class="aviso${pend?' pend':''}${venc?' venc':''}">
+    <div class="av-cab"><div><b>${esc(a.titulo||'Aviso')}</b><small>${meta}</small>${tags.length?`<div class="av-tags">${tags.map(t=>`<span class="av-tag">${esc(t)}</span>`).join('')}</div>`:''}</div></div>
+    ${a.texto?`<p class="av-x">${esc(a.texto)}</p>`:''}
+    ${medios.length?`<div class="av-medios">${medios.join('')}</div>`:''}
+    ${botones?`<div class="av-ac">${botones}</div>`:''}
+  </article>`;
+}
+
+// tarjetaAvisos: lo que se pone en el Inicio (solo lectura). Vacío si no hay avisos vigentes.
+function tarjetaAvisos(){
+  const lista=visibles().filter(a=>a.estado!=='pendiente'&&vigente(a));
+  if(!lista.length)return '';
+  return `<section class="avisos" aria-label="Avisos"><div class="avs-h"><h2>Avisos</h2></div>${lista.map(a=>tarjeta(a,false)).join('')}</section>`;
+}
+
+// ---------------------------------------------------------------------
+// 4b. PESTAÑA «AVISOS» de Configuración (como Usuarios o Etiquetas; los formularios se abren aquí mismo)
+// ---------------------------------------------------------------------
+let panelAv=null,modoAv='lista';
+const botonNuevoAviso=()=>`<button type="button" data-av="nuevo" title="Nuevo aviso" aria-label="Nuevo aviso">${sv(MEGAMAS,20)} Aviso</button>`;
+function clicLista(e){clicMedios(e);clicAvisos(e)}
+function pintarListaAvisos(){
+  const z=panelAv;if(!z||!z.isConnected)return;
+  modoAv='lista';z.onclick=clicLista;z.onkeydown=null;
+  const lista=visibles().filter(gestiona);
+  const pend=lista.filter(a=>a.estado==='pendiente');
+  const pub=lista.filter(a=>a.estado!=='pendiente'&&vigente(a));
+  const venc=lista.filter(a=>a.estado!=='pendiente'&&!vigente(a));
+  const sec=(t,arr)=>arr.length?`<section class="avw-sec"><h3>${t} <span>${arr.length}</span></h3>${arr.map(a=>tarjeta(a,true)).join('')}</section>`:'';
+  const resumen=lista.length?`<div class="avw-res"><span>${pub.length} publicado${pub.length===1?'':'s'}</span>${pend.length?`<span>${pend.length} pendiente${pend.length===1?'':'s'}</span>`:''}${venc.length?`<span>${venc.length} vencido${venc.length===1?'':'s'}</span>`:''}</div>`:'';
+  const vacio=`<div class="avw-vacio"><span class="av-ic">${sv(MEGAFONO,30)}</span><h3>Aún no hay avisos</h3><p>Crea el primero: puede llevar un mensaje, enlaces y videos de YouTube que se verán en grande en el Inicio.</p>${botonNuevoAviso()}</div>`;
+  const alcance=ambitoActual()===null?'Los ven todas las cuentas':'Solo los ven quienes trabajan en '+nombreEspacioAviso();
+  z.innerHTML=`<div class="avp-cab"><div><h2>Avisos</h2><small>${esc(nombreEspacioAviso())} · ${esc(alcance)}</small></div>${botonNuevoAviso()}</div>
+    <div class="avp-lista">${resumen}${lista.length?sec('Pendientes de publicar',pend)+sec('Publicados',pub)+sec('Vencidos',venc):vacio}</div>`;
+  cargarMiniaturas(z);
+}
+function pintarAvisosTab(panel){
+  panel.innerHTML='<div class="avp"></div>';      // un contenedor propio: así no quedan clics de esta pestaña al cambiar a otra
+  panelAv=panel.firstChild;
+  pintarListaAvisos();
+}
+function salirAvisosTab(){panelAv=null;modoAv='lista'}
+
+// ---------------------------------------------------------------------
+// 5. FORMULARIOS  (crear/editar y compartir, dentro de la pestaña)
+// ---------------------------------------------------------------------
+const DURACIONES=[[1,'1 día'],[3,'3 días'],[7,'1 semana'],[15,'15 días'],[30,'1 mes'],['','Hasta que lo borre']];
+
+// formAviso(a): crear (a = null) o editar un aviso
+function formAviso(a){
+  const z=panelAv;if(!z)return;
+  const nuevo=!a,u=sesion();if(!u)return;
+  modoAv='form';
+  let enlaces=(a&&Array.isArray(a.enlaces)?a.enlaces:[]).map(normalizaUrl).filter(Boolean);
+  const dSel=nuevo?7:(a.dias==null?'':a.dias);
+  z.innerHTML=`<button type="button" class="sec avp-vol" data-avback>${ic('lft',16)} Avisos</button>
+    <div class="avp-form">
+    <div class="avp-cab"><h2>${nuevo?'Nuevo aviso':'Editar aviso'}</h2></div>
+    <label class="fl2" style="margin-bottom:12px">Título<input id="av_t" value="${esc(a?a.titulo:'')}" maxlength="120" autocomplete="off"></label>
+    <label class="fl2" style="margin-bottom:12px">Mensaje (opcional)<textarea id="av_x" rows="5" style="width:100%;resize:vertical" placeholder="Escribe aquí el aviso...">${esc(a?a.texto||'':'')}</textarea></label>
+    <div class="fl2" style="margin-bottom:12px">Enlaces (YouTube u otros)
+      <div class="avf-ls" id="av_ls"></div>
+      <div class="avf-in"><input id="av_u" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega un enlace (YouTube, Spotify, Drive…)" aria-label="Pegar un enlace"><button type="button" class="sec" id="av_a">Añadir</button></div>
+    </div>
+    <label class="fl2" style="margin-bottom:4px">Duración<select id="av_d">${DURACIONES.map(([v,t])=>`<option value="${v}" ${String(v)===String(dSel)?'selected':''}>${t}</option>`).join('')}</select></label>
+    <p class="avf-nota">${nuevo?'Se cuenta desde que lo publicas.':'Si cambias la duración, se vuelve a contar desde ahora.'} Pasado ese tiempo el aviso deja de verse (solo tú lo verás atenuado para poder borrarlo).</p>
+    <p class="error" role="alert" hidden></p>
+    <div class="barra" style="justify-content:flex-end;margin:6px 0 0"><button type="button" class="sec" data-avback>Cancelar</button><button type="button" id="av_ok">${nuevo?'Publicar':'Guardar'}</button></div>
+    </div>`;
+  window.scrollTo(0,0);
+  const err=t=>{const p=$('.error',z);p.textContent=t;p.hidden=!t};
+  const pintaLs=()=>{$('#av_ls',z).innerHTML=enlaces.map((l,i)=>{const k=sitioDe(l),c=k.corto.length>40?k.corto.slice(0,39)+'…':k.corto;return `<div class="avf-fila">${insignia(k,22)}<a href="${esc(l)}" target="_blank" rel="noopener noreferrer" title="${esc(l)}"><b>${esc(k.n)}</b> · ${esc(c)}</a><button type="button" data-rx="${i}" aria-label="Quitar este enlace" title="Quitar">&times;</button></div>`}).join('')};
+  pintaLs();
+  // agrega: pasa lo escrito en el cuadro de enlace a la lista. Devuelve false si lo escrito no sirve.
+  const agrega=()=>{
+    const i=$('#av_u',z),v=i.value.trim();if(!v)return true;
+    const l=normalizaUrl(v);
+    if(!l){err('Ese enlace no parece válido. Revisa que esté completo.');return false}
+    if(enlaces.includes(l)){err('Ese enlace ya está añadido.');return false}
+    if(enlaces.length>=MAX_ENL){err('Máximo '+MAX_ENL+' enlaces por aviso.');return false}
+    enlaces.push(l);i.value='';err('');pintaLs();return true;
+  };
+  const aceptar=()=>{
+    const titulo=$('#av_t',z).value.trim();
+    if(!titulo)return err('Escribe un título para el aviso.');
+    if(!agrega())return;
+    const texto=$('#av_x',z).value.trim(),dv=$('#av_d',z).value,dias=dv===''?null:+dv;
+    let p;
+    if(nuevo){
+      if(!puedePublicar())return err('No tienes permiso para publicar avisos aquí.');
+      p=crear('avisos',{titulo,texto,enlaces,dias,expiraEn:dias?Date.now()+dias*DIA:null,misionId:ambitoActual(),estado:'publicado',autorId:u.id,autorNombre:u.nombre||u.correo});
+    }else if(a.estado==='pendiente')p=guardar('avisos',a.id,{titulo,texto,enlaces,dias});          // el tiempo empieza al publicarlo
+    else p=guardar('avisos',a.id,{titulo,texto,enlaces,dias,expiraEn:dias?Date.now()+dias*DIA:null});
+    // se espera a la base de datos: si las reglas de Firestore rechazan «avisos», se dice en vez de fingir que se guardó
+    const bt=$('#av_ok',z);if(bt)bt.disabled=true;
+    Promise.resolve(p).then(()=>{if(panelAv===z)pintarListaAvisos();aviso(nuevo?'Aviso publicado.':'Aviso guardado.')})
+      .catch(e=>{if(bt)bt.disabled=false;console.error('Avisos:',e);if(panelAv===z)err(e&&e.code==='permission-denied'?'La base de datos rechazó el aviso: faltan las reglas de Firestore para la colección «avisos».':'No se pudo guardar el aviso. Revisa tu conexión e inténtalo de nuevo.')});
+  };
+  z.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.avback!=null)pintarListaAvisos();
+    else if(b.id==='av_ok')aceptar();
+    else if(b.id==='av_a')agrega();
+    else if(b.dataset.rx!=null){enlaces.splice(+b.dataset.rx,1);pintaLs()}
+  };
+  z.onkeydown=e=>{
+    if(e.key!=='Enter')return;
+    if(e.target.id==='av_u'){e.preventDefault();agrega()}
+    else if(e.target.id==='av_t'){e.preventDefault();aceptar()}
+  };
+  const primero=$('#av_t',z);if(primero){primero.focus({preventScroll:true});if(nuevo)primero.select()}
+}
+
+// formCompartir(a): elegir a qué espacios se envía el aviso (el general y/o otras misiones)
+function formCompartir(a){
+  const z=panelAv,u=sesion(),aqui=ambitoActual();if(!z||!u)return;
+  const destinos=[];
+  if(aqui!==null)destinos.push({id:'',n:'General (Administrador)'});
+  listaMisiones().filter(m=>m.id!==aqui).forEach(m=>destinos.push({id:m.id,n:m.nombre}));
+  if(!destinos.length)return aviso('No hay otros espacios con quien compartir.');
+  modoAv='compartir';
+  z.innerHTML=`<button type="button" class="sec avp-vol" data-avback>${ic('lft',16)} Avisos</button>
+    <div class="avp-form">
+    <div class="avp-cab"><h2>Compartir aviso</h2></div>
+    <p class="avf-nota" style="margin-top:0">«${esc(a.titulo)}» les llegará como pendiente a quienes publican avisos en el espacio que elijas, y ellos deciden si lo publican.</p>
+    <div class="avf-sh">${destinos.map(d=>`<label><input type="checkbox" data-d="${esc(d.id)}"> ${esc(d.n)}</label>`).join('')}</div>
+    <p class="error" role="alert" hidden></p>
+    <div class="barra" style="justify-content:flex-end;margin:6px 0 0"><button type="button" class="sec" data-avback>Cancelar</button><button type="button" id="av_ok">Enviar</button></div>
+    </div>`;
+  window.scrollTo(0,0);
+  const err=t=>{const p=$('.error',z);p.textContent=t;p.hidden=!t};
+  z.onkeydown=null;
+  z.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.avback!=null)return pintarListaAvisos();
+    if(b.id!=='av_ok')return;
+    const marcados=[...z.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.dataset.d);
+    if(!marcados.length)return err('Elige al menos un destino.');
+    let enviados=0,repetidos=0;const envios=[];
+    marcados.forEach(d=>{
+      const dest=d||null;
+      if(AV.some(x=>x.origenId===a.id&&(x.misionId||null)===dest)){repetidos++;return}   // ya se le envió antes
+      envios.push(crear('avisos',{titulo:a.titulo,texto:a.texto||'',enlaces:a.enlaces||[],dias:a.dias==null?null:a.dias,expiraEn:null,misionId:dest,estado:'pendiente',autorId:u.id,autorNombre:u.nombre||u.correo,deNombre:nombreEspacioAviso(),origenId:a.id}));
+      enviados++;
+    });
+    if(panelAv===z)pintarListaAvisos();
+    Promise.all(envios).catch(e2=>{console.error('Avisos:',e2);aviso('No se pudo compartir el aviso (revisa las reglas de Firestore de «avisos»).')});
+    aviso(enviados?('Aviso enviado a '+enviados+(enviados===1?' espacio.':' espacios.')+(repetidos?' ('+repetidos+' ya lo tenían.)':'')):'Ya se había enviado a esos espacios.');
+  };
+}
+
+// ---------------------------------------------------------------------
+// 6. CLICS  (los conecta usuarios.js al Inicio y a la ventana «Avisos»)
+// ---------------------------------------------------------------------
+// reproducir: el video de YouTube se reproduce ahí mismo, en grande
+function reproducir(y){
+  const id=y.dataset.yt;if(!id)return;
+  const f=document.createElement('iframe');
+  f.src='https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0';
+  f.title='Video de YouTube';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
+  y.removeAttribute('data-yt');y.removeAttribute('role');y.removeAttribute('tabindex');y.innerHTML='';y.append(f);
+}
+function clicMedios(e){const y=e.target.closest('[data-yt]');if(y)reproducir(y)}
+
+function clicAvisos(e){
+  const b=e.target.closest('[data-av]');if(!b)return;
+  const acc=b.dataset.av;
+  if(acc==='nuevo'){if(puedePublicar())formAviso(null);return}
+  const a=AV.find(x=>x.id===b.dataset.id);
+  if(!a||!gestiona(a))return;
+  if(acc==='editar')formAviso(a);
+  else if(acc==='compartir')formCompartir(a);
+  else if(acc==='eliminar')eliminar('avisos',a,'el aviso "'+(a.titulo||'')+'"',a.estado==='pendiente');
+  else if(acc==='publicar'){
+    const ahora=Date.now();
+    guardar('avisos',a.id,{estado:'publicado',publicadoEn:ahora,creadoEn:ahora,expiraEn:a.dias?ahora+a.dias*DIA:null,autorId:(sesion()||{}).id||a.autorId,autorNombre:(sesion()||{}).nombre||(sesion()||{}).correo||a.autorNombre})
+      .then(()=>aviso('Aviso publicado.')).catch(()=>aviso('No se pudo publicar el aviso.'));
+  }
+}
+
 // ---------- Pantalla de Inicio: bienvenida, Novedades y accesos rápidos ----------
 // Cuentas: mismo alcance que la pantalla Usuarios (el Administrador y su Editor ven todo, una Misión
 // o su Editor solo su propio equipo). Canciones: las mismas que ya se ven en Canciones (E.canciones de
@@ -974,6 +1376,7 @@ function pintarInicio(){
   wrap.innerHTML=`<div class="bienvenida">
       <div><h1>Hola, ${esc(actor.nombre||actor.correo)}</h1><p>${hoyLargo()}</p></div>
     </div>
+    ${tarjetaAvisos()}
     <div class="col2">
       <section class="c2 novedades">
         <div class="nh"><h2>Novedades</h2><small>Lo más reciente</small></div>
@@ -981,13 +1384,17 @@ function pintarInicio(){
       </section>
       <aside class="barra-lateral">${tarjetaLiturgica()}</aside>
     </div>`;
+  cargarMiniaturas(wrap);   // vistas previas de los enlaces de los avisos
 }
 const inicioOrig=vistas.inicio;
 vistas.inicio=contenedor=>{
   inicioOrig(contenedor);
   elInicio=contenedor;
+  const previo=contenedor.onclick;contenedor.onclick=e=>{if(previo)previo.call(contenedor,e);clicMedios(e)};   // reproducir los videos de los avisos
   pintarInicio();
 };
 addEventListener('hashchange',()=>{const v=location.hash.slice(1)||'inicio';if(v!=='inicio')elInicio=null});
 alCambiar(pintarInicio);
+alCambiarAvisos(pintarInicio);     // al cambiar los avisos se vuelve a dibujar el Inicio
+alCambiarAvisos(pintarListaAvisos);   // y la pestaña «Avisos» de Configuración, si está abierta
 alCambiarLiturgia(pintarInicio);   // al cargar las misiones se conoce el país y se pintan sus fiestas
