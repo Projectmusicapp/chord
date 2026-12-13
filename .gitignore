@@ -1,0 +1,10 @@
+# El proyecto Android (TWA) se genera solo en cada build (ver .github/workflows/apk.yml
+# y scripts/generar-proyecto-android.js); nunca se guarda en git.
+/android/
+
+# La llave de firma del APK NUNCA va al repositorio (vive solo como secret de GitHub Actions
+# y en un lugar seguro fuera de aquí). Por si alguna vez se la copia a esta carpeta sin querer:
+*.keystore
+*.jks
+
+node_modules/

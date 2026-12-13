@@ -1,0 +1,28 @@
+name: Publicar en Firebase Hosting
+
+# Deja la web (esta misma app) publicada en una URL fija (https://ministerio-musica-620d4.web.app),
+# que es lo que necesita el botón «Descargar para Android» de instalar.js para poder generar el APK
+# (ver .github/workflows/apk.yml). Se puede lanzar a mano (Actions → este workflow → Run workflow)
+# desde cualquier rama, o se dispara solo al subir a «main».
+#
+# Necesita el secret FIREBASE_SERVICE_ACCOUNT_MINISTERIO_MUSICA en este repositorio
+# (Settings → Secrets and variables → Actions): el JSON completo de una cuenta de servicio
+# de Firebase con permiso de Hosting. Se genera en la consola de Firebase:
+#   Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: '${{ secrets.GITHUB_TOKEN }}'
+          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MINISTERIO_MUSICA }}'
+          projectId: ministerio-musica-620d4
+          channelId: live

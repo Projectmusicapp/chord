@@ -15,6 +15,7 @@ Aplicación web para el ministerio de música: canciones, repertorio, calendario
 - `musica.js`: tonos y transposición (la usan el editor y la ventana Compartir)
 - `equipos.js`: elegir una escala (equipo de un día de «Escalas») para un repertorio
 - `firebase-config.js`: configuración del proyecto de Firebase
+- `instalar.js`: bloque «Instalar app» / «Descargar para Android» en la pantalla de inicio de sesión
 
 ## Inicio de sesión
 
@@ -37,3 +38,14 @@ npx serve .
 ```
 
 También funciona publicada en GitHub Pages o en Firebase Hosting.
+
+## Publicación e instalación en el teléfono
+
+La app ya es instalable como PWA (hay `manifest.json` y `sw.js`): en la pantalla de inicio de sesión aparece un botón «Instalar app» (en Android/Chrome/Edge) o las instrucciones para iOS. Además hay un botón «Descargar para Android», que entrega un `.apk` real: un wrapper (TWA) que abre esta misma web a pantalla completa, como una app nativa.
+
+Ese `.apk` se genera y se publica solo, en GitHub Actions:
+
+- `.github/workflows/firebase-hosting.yml` publica esta web en Firebase Hosting (`https://ministerio-musica-620d4.web.app`), a mano (Actions → Run workflow) o al subir a `main`. Necesita el secret `FIREBASE_SERVICE_ACCOUNT_MINISTERIO_MUSICA` (una cuenta de servicio de Firebase con permiso de Hosting).
+- `.github/workflows/apk.yml` empaqueta esa web ya publicada en un `.apk` firmado (con [Bubblewrap](https://github.com/GoogleChrome/bubblewrap), vía `scripts/generar-proyecto-android.js`) y lo sube como «Release» de GitHub. Necesita los secrets `ANDROID_KEYSTORE_BASE64` y `ANDROID_KEYSTORE_PASSWORD` (la llave de firma; se generó una sola vez fuera de este repositorio y nunca se sube a git — sin ella no se pueden instalar actualizaciones del APK sin desinstalar la versión anterior).
+
+El botón «Descargar para Android» apunta siempre a `.../releases/latest/download/musicapp.apk`, así que no hace falta tocar nada en la app cuando se genera una versión nueva del APK.

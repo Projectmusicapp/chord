@@ -7,7 +7,7 @@ const DL='<path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"
 const COLS=['config','albumes','canciones','etiquetas','repertorios','personas','escalas','eventos','dias','usuarios'];
 
 // Lee una colección completa una sola vez
-const leer=col=>new Promise(res=>{let u;u=escuchar(col,l=>{res(l);setTimeout(()=>u&&u(),0)})});
+const leer=col=>new Promise((res,rej)=>{let u;u=escuchar(col,l=>{res(l);setTimeout(()=>u&&u(),0)},e=>{rej(e);setTimeout(()=>u&&u(),0)})});
 const dos=n=>String(n).padStart(2,'0');
 
 async function descargar(){
@@ -30,7 +30,10 @@ async function restaurar(file){
   const items=COLS.flatMap(c=>(j.datos[c]||[]).filter(x=>x&&x.id).map(({id,...d})=>[c,id,d]));
   if(!items.length)return 'La copia no contiene datos.';
   const cuando=j.fecha?new Date(j.fecha).toLocaleString('es'):'fecha desconocida';
-  if(!confirm('Se restaurar\u00e1n '+items.length+' elementos de la copia del '+cuando+'.\n\nLo que tenga el mismo identificador se reemplaza por lo de la copia. Lo que creaste despu\u00e9s de la copia se conserva.\n\n\u00bfContinuar?'))return '';
+  const tocaCuentas=(j.datos.usuarios||[]).some(x=>x&&x.id);   // la copia incluye cuentas: avisar aparte (puede devolver un rol/misi\u00f3n ya quitados)
+  if(!confirm('Se restaurar\u00e1n '+items.length+' elementos de la copia del '+cuando+'.\n\nLo que tenga el mismo identificador se reemplaza por lo de la copia. Lo que creaste despu\u00e9s de la copia se conserva.'
+    +(tocaCuentas?'\n\nOJO: la copia incluye cuentas de usuario. Si alguna cuenta cambi\u00f3 de rol o de misi\u00f3n (o se le quit\u00f3 acceso) despu\u00e9s de esta copia, restaurarla le devuelve el rol/misi\u00f3n viejo.':'')
+    +'\n\n\u00bfContinuar?'))return '';
   for(let i=0;i<items.length;i+=20)await Promise.all(items.slice(i,i+20).map(([c,id,d])=>guardar(c,id,d,false)));
   return 'Listo: se restauraron '+items.length+' elementos.';
 }

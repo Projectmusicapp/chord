@@ -21,7 +21,7 @@
 //   5. EVENTOS ........... clics, teclas y zoom con dos dedos
 //   6. DESPLAZAMIENTO AUTOMÁTICO ... botón «Auto», panel de velocidad y la hoja que baja sola
 // =====================================================================
-import {$,esc,escucharDoc,vistas} from "./base.js";
+import {$,esc,escucharDoc,vistas,alCambiarAuth} from "./base.js";
 import {MOM,fechaLarga,cancion,textoHtml,textosDespues,esPeticiones} from "./hoja.js";
 import {MAY,MEN,usaSostenidos,tokensAcorde,transponerChars,raizTono,esMenor,nombreTono,ix} from "./musica.js";
 import {svgI as svg} from "./formato.js";
@@ -99,8 +99,12 @@ document.head.append(st);
 // Con las escalas pasa lo mismo: equipos.js las lee con escucharPropio, que solo deja pasar lo del
 // espacio general (aquí no hay sesión, así que no hay espacio), y se perdían las escalas de una misión.
 // Por eso aquí se lee directamente el día de cada escala elegida y las personas de ese equipo.
-let R=null,repCargado=false,C={},A={},ED={},PD={},el=null,id=null,dejarRep=null;   // ED: días de Escalas · PD: personas
+let R=null,repCargado=false,repErr=false,C={},A={},ED={},PD={},el=null,id=null,dejarRep=null;   // ED: días de Escalas · PD: personas
 const suscC=new Map(),suscA=new Map(),suscE=new Map(),suscP=new Map();   // id de documento -> función para dejar de escucharlo
+// PRIVACIDAD: los nombres e integrantes del equipo solo se piden y se muestran a quien tiene sesión iniciada
+// en este navegador (cualquier cuenta); quien abre el enlace sin sesión no debe ver nombres de personas.
+let conSesion=false;
+alCambiarAuth(user=>{const antes=conSesion;conSesion=!!user;if(antes!==conSesion){sincronizaPersonas();pintar()}});
 // Lo que cambia cada persona en su pantalla. Se pierde al recargar (a propósito).
 const local={acordes:null,tonos:{},abierto:null,zoom:1,manual:false};
 let barraOculta=false;
@@ -134,7 +138,9 @@ function equipoCrudo(sel){
   const d=ED[sel.dia];if(!d)return null;
   const eqs=d.equipos||[];
   let q=eqs[sel.eq];
-  if(!q||(sel.nombre&&q.nombre!==sel.nombre))q=eqs.find(e=>e.nombre===sel.nombre)||q;
+  // si no es el mismo equipo de esa posición (se reordenó o se borró uno de antes), se busca por nombre;
+  // si tampoco aparece, el equipo elegido ya no existe (no quedarse con el que haya quedado en esa posición)
+  if(!q||(sel.nombre&&q.nombre!==sel.nombre))q=sel.nombre?eqs.find(e=>e.nombre===sel.nombre)||null:q;
   return q?{d,q}:null;
 }
 // Mismo orden que en Escalas: primero «Voz», luego por ocupación y nombre
@@ -147,6 +153,7 @@ const ordenarPers=ids=>ids.map(i=>PD[i]).filter(Boolean).sort((a,b)=>{
 function equipoDe(sel){const x=equipoCrudo(sel);return x?{dia:x.d.nombre,equipo:x.q.nombre,miembros:ordenarPers(x.q.miembros||[])}:null}
 const textoEquipo=sel=>{const e=equipoDe(sel);return e?e.dia+' · '+e.equipo:''};
 function htmlMiembros(sel){
+  if(!conSesion)return '<p class="vac" style="margin:0">Inicia sesión para ver los integrantes de este equipo.</p>';   // PRIVACIDAD: sin sesión, nada de nombres
   const e=equipoDe(sel);
   if(!e)return '<p class="vac" style="margin:0">La escala elegida ya no existe en Escalas.</p>';
   return e.miembros.length?`<ul class="miembros">${e.miembros.map(p=>`<li><span>${esc(p.nombre)}</span><small>${esc(p.ocupacion||'')}</small></li>`).join('')}</ul>`:'<p class="vac" style="margin:0">Este equipo aún no tiene personas.</p>';
@@ -160,23 +167,32 @@ stE.textContent=`.miembros{list-style:none;margin:0;padding:0;display:grid;gap:4
 document.head.append(stE);
 // Se escuchan solo los días de las escalas elegidas y, de ahí, solo las personas de esos equipos
 function sincronizaEscalas(){sincroniza(ED,suscE,[...new Set(seleccionesDe(R).map(s=>s.dia))],'escalas',sincronizaPersonas)}
-function sincronizaPersonas(){sincroniza(PD,suscP,[...new Set(seleccionesDe(R).flatMap(s=>{const x=equipoCrudo(s);return x?(x.q.miembros||[]):[]}))],'personas',()=>{})}
+// PRIVACIDAD: sin sesión no se pide «personas» (ni falta hace: htmlMiembros no muestra nombres a quien no la tiene)
+function sincronizaPersonas(){sincroniza(PD,suscP,conSesion?[...new Set(seleccionesDe(R).flatMap(s=>{const x=equipoCrudo(s);return x?(x.q.miembros||[]):[]}))]:[],'personas',()=>{})}
 
 vistas.ver=(e,rid)=>{
   if(id!==rid){
     id=rid;local.acordes=null;local.tonos={};local.abierto=null;local.zoom=1;local.manual=false;parar();cerrarPanel();
     if(dejarRep)dejarRep();
-    R=null;repCargado=false;C={};A={};ED={};PD={};
+    R=null;repCargado=false;repErr=false;C={};A={};ED={};PD={};
     suscC.forEach(dejar=>dejar());suscC.clear();
     suscA.forEach(dejar=>dejar());suscA.clear();
     suscE.forEach(dejar=>dejar());suscE.clear();
     suscP.forEach(dejar=>dejar());suscP.clear();
-    dejarRep=escucharDoc('repertorios',rid,r=>{R=r;repCargado=true;sincronizaCanciones();sincronizaEscalas();pintar()});
+    dejarRep=escucharDoc('repertorios',rid,r=>{R=r;repCargado=true;sincronizaCanciones();sincronizaEscalas();pintar()},
+      ()=>{repErr=true;repCargado=true;pintar()});   // enlace roto (id vacío/inválido) o falla de red: no se queda "Cargando…" para siempre
   }
   el=e;el.onclick=clic;el.onkeydown=tecla;
   pintar();
 };
-addEventListener('hashchange',()=>{if(!location.hash.startsWith('#ver/')){el=null;parar();cerrarPanel()}});
+addEventListener('hashchange',()=>{if(!location.hash.startsWith('#ver/')){
+  el=null;parar();cerrarPanel();id=null;R=null;repCargado=false;repErr=false;C={};A={};ED={};PD={};
+  if(dejarRep){dejarRep();dejarRep=null}
+  suscC.forEach(dejar=>dejar());suscC.clear();
+  suscA.forEach(dejar=>dejar());suscA.clear();
+  suscE.forEach(dejar=>dejar());suscE.clear();
+  suscP.forEach(dejar=>dejar());suscP.clear();
+}});
 
 // ---------- 3. TRANSPONER ----------
 const pick=r=>{const o={};for(const k in r)if(k!=='t'&&r[k]!=null)o[k]=r[k];return o};
@@ -254,6 +270,7 @@ function panelEquipo(b){
 function pintar(){
   if(!el)return;
   if(!repCargado){el.innerHTML='<div class="vmsg"><p>Cargando repertorio…</p></div>';return}
+  if(repErr){parar();document.title='No se pudo abrir';el.innerHTML='<div class="vmsg"><h1>No se pudo cargar este repertorio</h1><p>Revisa tu conexión e intenta de nuevo. Si el problema sigue, puede que el enlace esté incompleto.</p></div>';return}
   const r=R;
   if(!r){parar();document.title='Repertorio no encontrado';el.innerHTML='<div class="vmsg"><h1>No encontramos este repertorio</h1><p>Puede que lo hayan eliminado o que el enlace esté incompleto. Pide a quien te lo envió que lo comparta otra vez.</p></div>';return}
   document.title=(r.nombre||'Repertorio')+(r.fecha?' · '+fechaLarga(r.fecha):'');

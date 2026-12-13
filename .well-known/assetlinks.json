@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.musicapp.android",
+      "sha256_cert_fingerprints": [
+        "CD:AC:57:12:2D:09:EA:A1:C6:C9:E2:2E:09:7D:81:81:EB:6F:1F:13:1A:55:FA:0D:2E:D5:87:5B:8D:EE:26:0B"
+      ]
+    }
+  }
+]
