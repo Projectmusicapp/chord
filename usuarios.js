@@ -298,11 +298,13 @@ function pintarCuentaEnMenu(u){
 }
 
 // ---------- Menú de la cuenta: botón con foto y nombre en la cabecera + panel lateral «Configuración» ----------
-// El panel se despliega desde la derecha ocupando todo el alto. Opciones: Mi cuenta, Configuración y Salir.
+// El panel se despliega desde la derecha ocupando todo el alto. Opciones: una por cada pestaña de Configuración (cada una con su icono) y Salir.
 //   «Configuración» es la pantalla #configuracion, con pestañas: Mi cuenta, Usuarios, Etiquetas, Tema
 //   y Administración (ver vistas.configuracion más abajo). Se cierra con la X, tocando fuera o con Esc.
 // (no van en la barra de navegación: son acciones de la cuenta, no secciones de contenido)
 const PERSONA='<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>';
+const ETIQUETA='<path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L3 13V3h10l7.6 7.6a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/>';
+const PALETA='<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 000 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.3-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4a4 4 0 004-4C21 6 17 2 12 2z"/>';
 const sv=(p,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 // =====================================================================
 //  TEMA  ·  modo claro / oscuro, color principal y color de los acordes
@@ -353,6 +355,8 @@ function ventanaTema(){
   o.addEventListener('click',e=>{if(e.target.closest('[data-cx]'))o.remove()});
 }
 
+// iconoCfg: el icono de cada pestaña de Configuración (el mismo se usa en el panel de la foto)
+const iconoCfg=k=>({cuenta:()=>sv(PERSONA),usuarios:()=>ic('usr',18),etiquetas:()=>sv(ETIQUETA),tema:()=>sv(PALETA),administracion:()=>ic('cfg',18)}[k]||(()=>''))();
 let alEscape=null,alCerrarHash=null;
 export function montarMenuUsuario(salir){
   const actor=sesion();
@@ -377,9 +381,8 @@ export function montarMenuUsuario(salir){
   const boton=cont.querySelector('.btn-usuario'),ops=capa.querySelector('.pcfg-ops');
   // las opciones se arman al abrir: lo que ves depende del espacio de trabajo activo
   const armar=()=>{
-    const h=location.hash.slice(1),ac=x=>`aria-current="${h===x}"`;
-    ops.innerHTML=`<button data-mc ${ac('cuenta')}>${sv(PERSONA)} Mi cuenta</button>`
-      +`<button data-cf ${ac('configuracion')}>${ic('cfg',18)} Configuración</button>`
+    const enCfg=location.hash.slice(1)==='configuracion',ac=k=>`aria-current="${enCfg&&tabCfg===k}"`;
+    ops.innerHTML=tabsCfg().map(([k,n])=>`<button data-cfg="${k}" ${ac(k)}>${iconoCfg(k)} ${n}</button>`).join('')
       +`<button class="pcfg-sal" data-sal>${ic('out',18)} Salir</button>`;
   };
   const abrir=()=>{armar();const barra=innerWidth-document.documentElement.clientWidth;capa.classList.add('abierta');boton.setAttribute('aria-expanded','true');document.body.style.overflow='hidden';if(barra>0)document.body.style.paddingRight=barra+'px';capa.querySelector('.pcfg-cab .ic').focus({preventScroll:true})};   // el ancho de la barra de scroll se reserva para que la página no se corra (temblor)
@@ -388,8 +391,7 @@ export function montarMenuUsuario(salir){
   capa.onclick=e=>{
     const b=e.target.closest('button,[data-pc]');if(!b)return;const d=b.dataset;
     if(d.pc!=null)cerrar(true);
-    else if(d.mc!=null){cerrar(false);location.hash='cuenta'}
-    else if(d.cf!=null){cerrar(false);location.hash='configuracion'}
+    else if(d.cfg){cerrar(false);abrirConfig(d.cfg)}
     else if(d.sal!=null){cerrar(false);salir()}
   };
   alEscape=e=>{if(e.key==='Escape')cerrar(true)};
@@ -597,7 +599,14 @@ function cablearAdministracion(cont){
 //   Etiquetas, Tema y (solo Administrador) Administración. Se abre desde el panel lateral.
 //   Usuarios y Etiquetas solo aparecen si puedeEditar(); Administración solo si esNivelAdmin().
 //   Las pestañas cambian sin recargar la página (ni cambian el hash: siempre #configuracion).
-let tabCfg='cuenta';
+let tabCfg='cuenta',tabPedida=null;
+// abrirConfig(tab): abre la pantalla Configuración directamente en esa pestaña (la usa el panel de la foto).
+// Si ya se está en Configuración, el cambio de dirección no se dispara: se vuelve a dibujar a mano.
+function abrirConfig(tab){
+  tabPedida=tab;
+  if(location.hash==='#configuracion'){salirTabCfg(tabCfg);vistas.configuracion($('#app'))}
+  else location.hash='configuracion';
+}
 const tabsCfg=()=>[['cuenta','Mi cuenta',true],['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
 // salirTabCfg: limpia la suscripción/estado de la pestaña que se deja (reutilizan el «el» de Usuarios y el «zona» de Etiquetas).
 function salirTabCfg(t){
@@ -605,7 +614,7 @@ function salirTabCfg(t){
   else if(t==='etiquetas')salirEtiquetas();
 }
 vistas.configuracion=contenedor=>{
-  tabCfg='cuenta';
+  tabCfg=tabPedida||'cuenta';tabPedida=null;
   contenedor.innerHTML=`<div class="ch2"><h1>Configuración</h1></div><div class="cf-tabs tabs" role="tablist" aria-label="Configuración"></div><div class="cf-panel"></div>`;
   const pintarTabs=()=>{
     const tabs=tabsCfg();
