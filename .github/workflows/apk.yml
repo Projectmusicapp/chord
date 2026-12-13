@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
 
       - name: Instalar Bubblewrap
         run: npm install --no-save @bubblewrap/cli @bubblewrap/core
