@@ -54,9 +54,106 @@ const GEN={
 
 // Fiestas propias de cada país. La clave es el código de 2 letras de la misión (el mismo de
 // misiones.js). Misma forma que GEN: mes → [día, rango, nombre].
-// Por ahora solo está Paraguay (de prueba). Para añadir otro país, copia el bloque de PY.
-// ¡Revisa esta lista! Las celebraciones de un país pueden tener fechas o rangos propios.
+// Están los países de habla hispana de América, de Sudamérica a México (sin Brasil). Para añadir otro país,
+// copia un bloque. Solo fechas fijas: lo que depende de la Pascua va en la parte 4.
+// Las del país ganan a las del calendario general el mismo día; y una fiesta o solemnidad oculta las memorias
+// de ese día, así que no subas un rango sin estar seguro.
+// ¡Revisa esta lista! Lo marcado «por confirmar» no se pudo comprobar con el calendario oficial de la
+// conferencia episcopal de cada país (rango y/o fecha). Paraguay es la lista de prueba original.
 const PAIS={
+  AR:{
+    nombre:'Argentina',
+    fiestas:{
+      1:[[22,'M','Beata Laura Vicuña, virgen']],   // por confirmar
+      3:[[7,'M','Santa María Antonia de San José (Mama Antula), virgen'],   // por confirmar
+         [16,'M','San José Gabriel del Rosario Brochero, presbítero']],   // por confirmar
+      5:[[8,'S','Nuestra Señora de Luján, Patrona de la Argentina']],   // rango por confirmar
+      8:[[26,'M','Beato Ceferino Namuncurá']]   // por confirmar
+    }
+  },
+  BO:{
+    nombre:'Bolivia',
+    fiestas:{
+      8:[[5,'S','Nuestra Señora de Copacabana, Patrona de Bolivia']]   // fecha y rango por confirmar
+    }
+  },
+  CL:{
+    nombre:'Chile',
+    fiestas:{
+      1:[[22,'M','Beata Laura Vicuña, virgen']],   // por confirmar
+      7:[[12,'M','Santa Teresa de Jesús de los Andes, virgen'],   // rango por confirmar
+         [16,'S','Nuestra Señora del Carmen, Patrona de Chile']],   // rango por confirmar
+      8:[[18,'F','San Alberto Hurtado, presbítero']]   // rango por confirmar
+    }
+  },
+  CO:{
+    nombre:'Colombia',
+    fiestas:{
+      7:[[9,'S','Nuestra Señora del Rosario de Chiquinquirá, Patrona de Colombia']],   // rango por confirmar
+      10:[[21,'M','Santa Laura Montoya, virgen']]   // rango por confirmar
+    }
+  },
+  CR:{
+    nombre:'Costa Rica',
+    fiestas:{
+      8:[[2,'S','Nuestra Señora de los Ángeles, Patrona de Costa Rica']]   // rango por confirmar
+    }
+  },
+  CU:{
+    nombre:'Cuba',
+    fiestas:{
+      9:[[8,'S','Nuestra Señora de la Caridad del Cobre, Patrona de Cuba']]   // rango por confirmar (cae el mismo día que la Natividad de la Virgen)
+    }
+  },
+  EC:{
+    nombre:'Ecuador',
+    fiestas:{
+      2:[[9,'M','San Miguel Febres Cordero, religioso']],   // por confirmar
+      5:[[26,'M','Santa Mariana de Jesús Paredes, virgen']]   // rango por confirmar
+    }
+  },
+  SV:{
+    nombre:'El Salvador',
+    fiestas:{
+      3:[[12,'M','Beato Rutilio Grande, presbítero, y compañeros, mártires'],   // por confirmar
+         [24,'F','San Óscar Arnulfo Romero, obispo y mártir']],   // rango por confirmar
+      8:[[6,'S','Transfiguración del Señor, Divino Salvador del Mundo, Patrono de El Salvador']],   // rango por confirmar
+      11:[[21,'S','Nuestra Señora de la Paz, Patrona de El Salvador']]   // fecha y rango por confirmar
+    }
+  },
+  GT:{
+    nombre:'Guatemala',
+    fiestas:{
+      10:[[7,'S','Nuestra Señora del Rosario, Patrona de Guatemala']]
+    }
+  },
+  HN:{
+    nombre:'Honduras',
+    fiestas:{
+      2:[[3,'S','Nuestra Señora de Suyapa, Patrona de Honduras']]   // rango por confirmar
+    }
+  },
+  MX:{
+    nombre:'México',
+    fiestas:{
+      2:[[5,'M','San Felipe de Jesús, religioso y mártir'],   // por confirmar
+         [10,'M','San José Sánchez del Río, mártir']],   // por confirmar
+      5:[[21,'M','San Cristóbal Magallanes, presbítero, y compañeros, mártires']],   // rango por confirmar
+      6:[[6,'M','San Rafael Guízar y Valencia, obispo']],   // por confirmar
+      11:[[23,'M','Beato Miguel Agustín Pro, presbítero y mártir']],   // por confirmar
+      12:[[9,'M','San Juan Diego Cuauhtlatoatzin']]   // rango por confirmar
+    }
+  },
+  NI:{
+    nombre:'Nicaragua',
+    fiestas:{}   // por ahora solo lleva Nuestra Señora de Guadalupe (se añade abajo)
+  },
+  PA:{
+    nombre:'Panamá',
+    fiestas:{
+      12:[[9,'S','Santa María la Antigua, Patrona de Panamá']]   // fecha y rango por confirmar
+    }
+  },
   PY:{
     nombre:'Paraguay',
     fiestas:{
@@ -64,8 +161,50 @@ const PAIS={
       11:[[16,'F','San Roque González de Santa Cruz y compañeros, mártires']],   // el 16 (no el 17); rango por confirmar con el calendario de la CEP
       12:[[8,'S','Nuestra Señora de los Milagros de Caacupé, Patrona del Paraguay']]
     }
+  },
+  PE:{
+    nombre:'Perú',
+    fiestas:{
+      3:[[23,'F','Santo Toribio de Mogrovejo, obispo']],   // rango por confirmar
+      7:[[14,'M','San Francisco Solano, presbítero']],   // por confirmar
+      8:[[30,'S','Santa Rosa de Lima, virgen, Patrona de América']],   // en Perú se celebra el 30 (la lista general la trae el 23); rango por confirmar
+      11:[[3,'F','San Martín de Porres, religioso']]   // rango por confirmar
+    }
+  },
+  PR:{
+    nombre:'Puerto Rico',
+    fiestas:{
+      7:[[13,'M','Beato Carlos Manuel Rodríguez Santiago, laico']],   // por confirmar
+      11:[[19,'S','Nuestra Señora de la Divina Providencia, Patrona de Puerto Rico']]   // rango por confirmar
+    }
+  },
+  DO:{
+    nombre:'República Dominicana',
+    fiestas:{
+      1:[[21,'S','Nuestra Señora de la Altagracia, Patrona de la República Dominicana']],
+      9:[[24,'S','Nuestra Señora de las Mercedes, Patrona de la República Dominicana']]   // rango por confirmar
+    }
+  },
+  UY:{
+    nombre:'Uruguay',
+    fiestas:{
+      4:[[19,'S','Nuestra Señora de los Treinta y Tres, Patrona del Uruguay']]   // rango por confirmar
+    }
+  },
+  VE:{
+    nombre:'Venezuela',
+    fiestas:{
+      5:[[9,'F','Santa Carmen Rendiles, virgen']],   // rango por confirmar
+      9:[[11,'S','Nuestra Señora de Coromoto, Patrona de Venezuela']],
+      10:[[26,'F','San José Gregorio Hernández, laico']]   // rango por confirmar
+    }
   }
 };
+// Nuestra Señora de Guadalupe, Patrona de América (12 de diciembre): fiesta en todos los países y solemnidad
+// en México (la lista general la trae como memoria libre). Rango por confirmar en cada país.
+Object.entries(PAIS).forEach(([c,p])=>{
+  (p.fiestas[12]=p.fiestas[12]||[]).push([12,c==='MX'?'S':'F',c==='MX'?'Nuestra Señora de Guadalupe, Patrona de México':'Nuestra Señora de Guadalupe, Patrona de América']);
+});
 
 // ---------------------------------------------------------------------
 // 2. FECHAS

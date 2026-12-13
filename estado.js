@@ -16,7 +16,7 @@
 // =====================================================================
 import {escuchar,escucharPropio,guardar,visibleBiblioteca,nivelActivo} from "./base.js";
 
-export const E={albumes:[],canciones:[],etiquetas:[],repertorios:[]};
+export const E={albumes:[],canciones:[],etiquetas:[],repertorios:[],carpetas:[]};
 
 // ---------- Lista de quienes quieren enterarse de los cambios ----------
 const oyentes=[];
@@ -54,7 +54,23 @@ escuchar('etiquetas',l=>{
 // Repertorios (y las «Mi lista», que viven en la misma colección): ya filtrados por misión.
 // Cada pantalla que los use (repertorio.js, calendario.js, milista.js) aplica su propio filtro
 // extra sobre esta misma lista (p.ej. sin «Mi lista», o solo las de un día, o solo las propias).
-// Repertorios OCULTOS (campo «oculto», lo pone la Misión o su Editor): los Usuarios de la misión no los ven (ni aquí, ni en Calendario).
-// Si todavía no se sabe el nivel de la cuenta, tampoco se muestran (así no hay un instante en que se vean). La ventana Compartir (ver.js) no usa esta lista: quien tenga el enlace puede abrirlo.
-// escucharPropio vuelve a llamar a esta función cuando cambia el espacio o la sesión, así que el filtro siempre está al día.
-escucharPropio('repertorios',l=>{const n=nivelActivo();E.repertorios=(n&&n!=='usuario')?l:l.filter(r=>!r.oculto);avisar()});
+// Repertorios y CARPETAS de Repertorio (colección «carpetas»: {nombre, padreId, seccion: misa|evento|milista, oculto, privado, duenoId}).
+// OCULTOS (campo «oculto», lo pone la Misión o su Editor): los Usuarios de la misión no ven un repertorio oculto, ni una carpeta oculta
+// con todo lo que hay dentro (subcarpetas y repertorios), ni aquí ni en Calendario. Si todavía no se sabe el nivel de la cuenta, tampoco
+// se muestran (así no hay un instante en que se vean). La ventana Compartir (ver.js) no usa esta lista: quien tenga el enlace puede abrirlo.
+// escucharPropio vuelve a llamar a estas funciones cuando cambia el espacio o la sesión, así que el filtro siempre está al día.
+let crudoRep=[],crudoCar=[];
+function recalcularRepertorios(){
+  const n=nivelActivo();
+  if(n&&n!=='usuario'){E.repertorios=crudoRep;E.carpetas=crudoCar}
+  else{
+    const porId=new Map(crudoCar.map(c=>[c.id,c]));
+    const oculta=c=>{let x=c,k=0;while(x&&k++<10){if(x.oculto)return true;x=x.padreId?porId.get(x.padreId):null}return false};
+    const malas=new Set(crudoCar.filter(oculta).map(c=>c.id));
+    E.carpetas=crudoCar.filter(c=>!malas.has(c.id));
+    E.repertorios=crudoRep.filter(r=>!r.oculto&&!malas.has(r.carpetaId));
+  }
+  avisar();
+}
+escucharPropio('repertorios',l=>{crudoRep=l;recalcularRepertorios()});
+escucharPropio('carpetas',l=>{crudoCar=l;recalcularRepertorios()});
