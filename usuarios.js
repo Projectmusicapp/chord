@@ -358,8 +358,6 @@ function ventanaTema(){
   o.addEventListener('click',e=>{if(e.target.closest('[data-cx]'))o.remove()});
 }
 
-// iconoCfg: el icono de cada pestaña de Configuración (el mismo se usa en el panel de la foto)
-const iconoCfg=k=>({cuenta:()=>sv(PERSONA),usuarios:()=>ic('usr',18),etiquetas:()=>sv(ETIQUETA),avisos:()=>sv(MEGAFONO),tema:()=>sv(PALETA),administracion:()=>ic('cfg',18)}[k]||(()=>''))();
 let alEscape=null,alCerrarHash=null;
 export function montarMenuUsuario(salir){
   const actor=sesion();
@@ -384,9 +382,10 @@ export function montarMenuUsuario(salir){
   const boton=cont.querySelector('.btn-usuario'),ops=capa.querySelector('.pcfg-ops');
   // las opciones se arman al abrir: lo que ves depende del espacio de trabajo activo
   const armar=()=>{
-    const enCfg=location.hash.slice(1)==='configuracion',ac=k=>`aria-current="${enCfg&&tabCfg===k}"`;
-    ops.innerHTML=tabsCfg().map(([k,n])=>`<button data-cfg="${k}" ${ac(k)}>${iconoCfg(k)} ${n}</button>`).join('')
-      +`<button class="pcfg-sal" data-sal>${ic('out',18)} Salir</button>`;
+    const h=location.hash.slice(1),ac=k=>`aria-current="${h===k}"`;
+    ops.innerHTML=`<button data-ir="cuenta" ${ac('cuenta')}>${sv(PERSONA)} Mi cuenta</button>
+      <button data-ir="configuracion" ${ac('configuracion')}>${ic('cfg',18)} Configuración</button>
+      <button class="pcfg-sal" data-sal>${ic('out',18)} Salir</button>`;
   };
   const abrir=()=>{armar();const barra=innerWidth-document.documentElement.clientWidth;capa.classList.add('abierta');boton.setAttribute('aria-expanded','true');document.body.style.overflow='hidden';if(barra>0)document.body.style.paddingRight=barra+'px';capa.querySelector('.pcfg-cab .ic').focus({preventScroll:true})};   // el ancho de la barra de scroll se reserva para que la página no se corra (temblor)
   const cerrar=volver=>{if(!capa.classList.contains('abierta'))return;capa.classList.remove('abierta');boton.setAttribute('aria-expanded','false');document.body.style.overflow='';document.body.style.paddingRight='';if(volver)boton.focus({preventScroll:true})};
@@ -394,7 +393,7 @@ export function montarMenuUsuario(salir){
   capa.onclick=e=>{
     const b=e.target.closest('button,[data-pc]');if(!b)return;const d=b.dataset;
     if(d.pc!=null)cerrar(true);
-    else if(d.cfg){cerrar(false);abrirConfig(d.cfg)}
+    else if(d.ir){cerrar(false);location.hash=d.ir}
     else if(d.sal!=null){cerrar(false);salir()}
   };
   alEscape=e=>{if(e.key==='Escape')cerrar(true)};
@@ -484,10 +483,8 @@ vistas.cuenta=contenedor=>{
       <label class="fl2">Nombre<input id="fnapp" value="${esc(m.nombreApp||'')}" placeholder="${esc(configActual().nombre)}" autocomplete="off"></label></div>`:''}
     <label class="fl2" style="margin-bottom:12px">Nombre<input id="fn" value="${esc(actor.nombre||'')}" autocomplete="off"></label>
     <label class="fl2" style="margin-bottom:12px">Correo<input id="fe" value="${esc(actor.correo||'')}" disabled></label>
-    <label class="fl2" style="margin-bottom:12px">Nueva contraseña (vacío = no cambiar)<input id="fc1" type="password" autocomplete="new-password"></label>
-    <label class="fl2" style="margin-bottom:12px">Repetir contraseña<input id="fc2" type="password" autocomplete="new-password"></label>
     <p class="error" role="alert" hidden></p>
-    <button id="ok">Guardar</button>`;
+    <div class="barra" style="margin:0 0 4px"><button id="ok">Guardar</button><button type="button" class="sec" id="bcc">${ic('lck',16)} Cambiar contraseña</button></div>`;
   const err=t=>{const p=$('.error',contenedor);p.textContent=t;p.hidden=!t};
   const pintaLogo=()=>{const v=$('#lv',contenedor);if(!v)return;v.innerHTML=logoApp?`<img src="${logoApp}" alt="" style="max-width:40px;max-height:40px">`:ic('mus',22);$('#bq2',contenedor).hidden=!logoApp};
   pintaLogo();
@@ -509,14 +506,9 @@ vistas.cuenta=contenedor=>{
       return;
     }
     if(b.id==='bv2'){try{await recargarUsuarioAuth(auth.currentUser)}catch(e2){}return vistas.cuenta(contenedor)}
+    if(b.id==='bcc')return abrirCambioClave();
     if(b.id!=='ok')return;
-    const nombre=$('#fn',contenedor).value.trim(),c1=$('#fc1',contenedor).value,c2=$('#fc2',contenedor).value;
-    if(c1&&c1!==c2)return err('Las contraseñas no coinciden.');
-    if(c1&&c1.length<6)return err('La contraseña debe tener al menos 6 caracteres.');
-    if(c1){
-      try{await cambiarMiClave(auth.currentUser,c1)}
-      catch(e2){return err(e2.code==='auth/requires-recent-login'?'Por seguridad, cierra sesión y vuelve a entrar antes de cambiar la contraseña.':'No se pudo cambiar la contraseña.')}
-    }
+    const nombre=$('#fn',contenedor).value.trim();
     const cambios={nombre:nombre||actor.correo,foto};
     guardar('usuarios',actor.id,cambios).catch(()=>aviso('No se pudo guardar tu perfil.'));
     if(m)guardar('misiones',m.id,{nombreApp:$('#fnapp',contenedor).value.trim(),logo:logoApp}).catch(()=>aviso('No se pudo guardar el botón de inicio.'));
@@ -525,6 +517,27 @@ vistas.cuenta=contenedor=>{
     aviso('Datos actualizados.');
   };
 };
+// abrirCambioClave: ventanita para cambiar la contraseña, aparte del resto de «Mi cuenta».
+function abrirCambioClave(){
+  const o=modal(`<div class="mh"><h2>Cambiar contraseña</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div>
+    <label class="fl2" style="margin-bottom:12px">Nueva contraseña<input id="ncc1" type="password" autocomplete="new-password"></label>
+    <label class="fl2" style="margin-bottom:12px">Repetir contraseña<input id="ncc2" type="password" autocomplete="new-password"></label>
+    <p class="error" role="alert" hidden></p>
+    <div class="barra" style="justify-content:flex-end;margin:6px 0 0"><button class="sec" data-cx>Cancelar</button><button id="ccok">Cambiar</button></div>`);
+  const err=t=>{const p=$('.error',o);p.textContent=t;p.hidden=!t};
+  o.addEventListener('click',async e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.cx!=null)return o.remove();
+    if(b.id!=='ccok')return;
+    const c1=$('#ncc1',o).value,c2=$('#ncc2',o).value;
+    if(!c1)return err('Escribe la nueva contraseña.');
+    if(c1!==c2)return err('Las contraseñas no coinciden.');
+    if(c1.length<6)return err('La contraseña debe tener al menos 6 caracteres.');
+    b.disabled=true;
+    try{await cambiarMiClave(auth.currentUser,c1);o.remove();aviso('Contraseña actualizada.')}
+    catch(e2){b.disabled=false;err(e2.code==='auth/requires-recent-login'?'Por seguridad, cierra sesión y vuelve a entrar antes de cambiar la contraseña.':'No se pudo cambiar la contraseña.')}
+  });
+}
 
 // ---------- Pantalla «Usuarios» ----------
 vistas.usuarios=contenedor=>{
@@ -598,19 +611,12 @@ function cablearAdministracion(cont){
   const br=$('#br',cont);if(br)br.onclick=abrirRespaldo;
 }
 
-// ---------- Pantalla «Configuración» (#configuracion): junta en pestañas Mi cuenta, Usuarios, ----------
-//   Etiquetas, Tema y (solo Administrador) Administración. Se abre desde el panel lateral.
-//   Usuarios y Etiquetas solo aparecen si puedeEditar(); Administración solo si esNivelAdmin().
+// ---------- Pantalla «Configuración» (#configuracion): junta en pestañas Usuarios, Etiquetas, ----------
+//   Avisos, Tema y (solo Administrador) Administración. Se abre desde el panel lateral.
+//   Usuarios y Etiquetas solo aparecen si puedeEditar(); Avisos si puedePublicar(); Administración solo si esNivelAdmin().
 //   Las pestañas cambian sin recargar la página (ni cambian el hash: siempre #configuracion).
-let tabCfg='cuenta',tabPedida=null;
-// abrirConfig(tab): abre la pantalla Configuración directamente en esa pestaña (la usa el panel de la foto).
-// Si ya se está en Configuración, el cambio de dirección no se dispara: se vuelve a dibujar a mano.
-function abrirConfig(tab){
-  tabPedida=tab;
-  if(location.hash==='#configuracion'){salirTabCfg(tabCfg);vistas.configuracion($('#app'))}
-  else location.hash='configuracion';
-}
-const tabsCfg=()=>[['cuenta','Mi cuenta',true],['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['avisos','Avisos',puedePublicar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
+let tabCfg='usuarios';
+const tabsCfg=()=>[['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['avisos','Avisos',puedePublicar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
 // salirTabCfg: limpia la suscripción/estado de la pestaña que se deja (reutilizan el «el» de Usuarios y el «zona» de Etiquetas).
 function salirTabCfg(t){
   if(t==='usuarios')el=null;
@@ -618,7 +624,7 @@ function salirTabCfg(t){
   else if(t==='avisos')salirAvisosTab();
 }
 vistas.configuracion=contenedor=>{
-  tabCfg=tabPedida||'cuenta';tabPedida=null;
+  tabCfg=tabsCfg()[0][0];
   contenedor.innerHTML=`<div class="ch2"><h1>Configuración</h1></div><div class="cf-tabs tabs" role="tablist" aria-label="Configuración"></div><div class="cf-panel"></div>`;
   const pintarTabs=()=>{
     const tabs=tabsCfg();
@@ -629,8 +635,7 @@ vistas.configuracion=contenedor=>{
   };
   const pintarPanel=()=>{
     const panel=$('.cf-panel',contenedor);panel.innerHTML='';
-    if(tabCfg==='cuenta')vistas.cuenta(panel);
-    else if(tabCfg==='usuarios'){el=panel;pintar()}
+    if(tabCfg==='usuarios'){el=panel;pintar()}
     else if(tabCfg==='etiquetas')vistas.etiquetas(panel);
     else if(tabCfg==='avisos')pintarAvisosTab(panel);
     else if(tabCfg==='tema'){panel.innerHTML=pintarTemaTab();cablearTemaTab(panel)}
