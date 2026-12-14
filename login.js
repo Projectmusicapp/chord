@@ -234,8 +234,12 @@ function escucharAuth() {
     appIniciada = false;
     if (!user) {
       establecerSesion(null);
-      await cargado();
-      if (sinCuentas()) mostrarPrimerAdmin(); else iniciarInvitado();   // sin sesión: se entra directo a Canciones (ya no se pide login)
+      // «usuarios» es privada a propósito (las reglas de Firestore no la dejan leer sin sesión), así que
+      // cargado() nunca llega a resolver para un visitante: si no contesta rápido, asumimos que ya hay
+      // cuentas (que es la realidad de esta app) y entramos directo al modo visitante, en vez de quedarnos
+      // esperando para siempre con la pantalla en blanco.
+      const cargadoATiempo = await Promise.race([cargado().then(() => true), new Promise(r => setTimeout(() => r(false), 1500))]);
+      if (cargadoATiempo && sinCuentas()) mostrarPrimerAdmin(); else iniciarInvitado();   // sin sesión: se entra directo a Canciones (ya no se pide login)
       return;
     }
     esperaMax = setTimeout(() => {
