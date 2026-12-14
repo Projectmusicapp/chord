@@ -46,6 +46,16 @@ jobs:
 
       - uses: android-actions/setup-android@v4
 
+      - name: Compatibilidad con Bubblewrap (espera un «bin» en la raíz del SDK)
+        # Bubblewrap valida el SDK buscando <sdk>/tools o <sdk>/bin en la raíz (ver @bubblewrap/core,
+        # AndroidSdkTools.validatePath); eso lo daba el paquete "tools" (deprecado, ya no existe), que
+        # setup-android@v3 instalaba. v4 solo instala las cmdline-tools modernas (cmdline-tools/<ver>/bin),
+        # así que se crea un enlace para que Bubblewrap las encuentre donde las espera.
+        run: |
+          CMDBIN=$(dirname "$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)")
+          echo "cmdline-tools bin: $CMDBIN"
+          ln -s "$CMDBIN" "$ANDROID_HOME/bin"
+
       - name: Instalar Bubblewrap
         run: npm install --no-save @bubblewrap/cli @bubblewrap/core
 
