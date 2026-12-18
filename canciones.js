@@ -111,6 +111,11 @@ const I_ALBUM_MAS='<circle cx="10" cy="13" r="7.5"/><circle cx="10" cy="13" r="2
 const I_VISTA='<path d="M3 6h9M18 6h3M3 12h3M12 12h9M3 18h11M20 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>';
 const I_COPIAR='<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 01-1-1V4a1 1 0 011-1h10a1 1 0 011 1v1"/>';
 const I_COMENTARIO='<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>';
+const I_LAPIZ='<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>';
+const I_PERSONA='<path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>';
+const I_IMAGEN='<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>';
+const I_OJO='<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+const I_OJO_TACHADO='<path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><path d="M1 1l22 22"/>';
 const carpetasDe=a=>Array.isArray(a&&a.carpetas)?a.carpetas.filter(c=>c&&c.id):[];
 const carDe=(c,alb)=>carpetasDe(alb).some(x=>x.id===c.carpetaId)?c.carpetaId:'';   // carpeta válida de una canción ('' = raíz)
 const nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -194,9 +199,9 @@ function menuDe(tipo,o,cont,titulo,editable,ocultarBtn){
   const albDe=tipo==='cancion'?E.albumes.find(a=>a.id===o.albumId):null;
   const copiar=tipo==='cancion'?boton('copiar',ico(I_COPIAR,16)+' Copiar letra'):'';
   const comentario=puedeComentarInterno()?boton('comentario',ico(I_COMENTARIO,16)+' Comentario'):'';
-  const deAlbum=editable&&tipo==='album'?boton('nombre','Editar nombre')+boton('artista','Editar artista')+boton('foto','Editar foto del \u00e1lbum'):(editable&&tipo==='carpeta'?boton('nombre','Editar nombre'):'');
+  const deAlbum=editable&&tipo==='album'?boton('nombre',ico(I_LAPIZ,16)+' Editar nombre')+boton('artista',ico(I_PERSONA,16)+' Editar artista')+boton('foto',ico(I_IMAGEN,16)+' Editar foto del \u00e1lbum'):(editable&&tipo==='carpeta'?boton('nombre','Editar nombre'):'');
   const aCarpeta=editable&&tipo==='cancion'&&(carpetasDe(albDe).length||o.carpetaId)?boton('carpeta',ico(I_CARPETA,16)+' Mover a carpeta'):'';
-  const ocultar=ocultarBtn?boton('ocultar',o.oculto?'Mostrar a todos':'Ocultar de los dem\u00e1s'):'';
+  const ocultar=ocultarBtn?boton('ocultar',o.oculto?ico(I_OJO,16)+' Mostrar a todos':ico(I_OJO_TACHADO,16)+' Ocultar de los dem\u00e1s'):'';
   const elim=editable?boton('eliminar',ic('trs',16)+' Eliminar','rojo'):'';
   if(!copiar&&!comentario&&!deAlbum&&!aCarpeta&&!ocultar&&!elim)return '';
   return `<details><summary aria-label="Opciones de \u00ab${esc(titulo)}\u00bb" title="Opciones">&#8942;</summary><div>${copiar}${comentario}${deAlbum}${ocultar}${aCarpeta}${elim}</div></details>`;
