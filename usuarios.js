@@ -358,6 +358,8 @@ function ventanaTema(){
   o.addEventListener('click',e=>{if(e.target.closest('[data-cx]'))o.remove()});
 }
 
+// iconoCfg: el icono de cada pestaña de Configuración (el mismo se usa en el panel de la foto)
+const iconoCfg=k=>({cuenta:()=>sv(PERSONA),usuarios:()=>ic('usr',18),etiquetas:()=>sv(ETIQUETA),avisos:()=>sv(MEGAFONO),tema:()=>sv(PALETA),administracion:()=>ic('cfg',18)}[k]||(()=>''))();
 let alEscape=null,alCerrarHash=null;
 export function montarMenuUsuario(salir){
   const actor=sesion();
@@ -382,10 +384,9 @@ export function montarMenuUsuario(salir){
   const boton=cont.querySelector('.btn-usuario'),ops=capa.querySelector('.pcfg-ops');
   // las opciones se arman al abrir: lo que ves depende del espacio de trabajo activo
   const armar=()=>{
-    const h=location.hash.slice(1),ac=k=>`aria-current="${h===k}"`;
-    ops.innerHTML=`<button data-ir="cuenta" ${ac('cuenta')}>${sv(PERSONA)} Mi cuenta</button>
-      <button data-ir="configuracion" ${ac('configuracion')}>${ic('cfg',18)} Configuración</button>
-      <button class="pcfg-sal" data-sal>${ic('out',18)} Salir</button>`;
+    const enCfg=location.hash.slice(1)==='configuracion',ac=k=>`aria-current="${enCfg&&tabCfg===k}"`;
+    ops.innerHTML=tabsCfg().map(([k,n])=>`<button data-cfg="${k}" ${ac(k)}>${iconoCfg(k)} ${n}</button>`).join('')
+      +`<button class="pcfg-sal" data-sal>${ic('out',18)} Salir</button>`;
   };
   const abrir=()=>{armar();const barra=innerWidth-document.documentElement.clientWidth;capa.classList.add('abierta');boton.setAttribute('aria-expanded','true');document.body.style.overflow='hidden';if(barra>0)document.body.style.paddingRight=barra+'px';capa.querySelector('.pcfg-cab .ic').focus({preventScroll:true})};   // el ancho de la barra de scroll se reserva para que la página no se corra (temblor)
   const cerrar=volver=>{if(!capa.classList.contains('abierta'))return;capa.classList.remove('abierta');boton.setAttribute('aria-expanded','false');document.body.style.overflow='';document.body.style.paddingRight='';if(volver)boton.focus({preventScroll:true})};
@@ -393,7 +394,7 @@ export function montarMenuUsuario(salir){
   capa.onclick=e=>{
     const b=e.target.closest('button,[data-pc]');if(!b)return;const d=b.dataset;
     if(d.pc!=null)cerrar(true);
-    else if(d.ir){cerrar(false);location.hash=d.ir}
+    else if(d.cfg){cerrar(false);abrirConfig(d.cfg)}
     else if(d.sal!=null){cerrar(false);salir()}
   };
   alEscape=e=>{if(e.key==='Escape')cerrar(true)};
@@ -483,8 +484,10 @@ vistas.cuenta=contenedor=>{
       <label class="fl2">Nombre<input id="fnapp" value="${esc(m.nombreApp||'')}" placeholder="${esc(configActual().nombre)}" autocomplete="off"></label></div>`:''}
     <label class="fl2" style="margin-bottom:12px">Nombre<input id="fn" value="${esc(actor.nombre||'')}" autocomplete="off"></label>
     <label class="fl2" style="margin-bottom:12px">Correo<input id="fe" value="${esc(actor.correo||'')}" disabled></label>
+    <label class="fl2" style="margin-bottom:12px">Nueva contraseña (vacío = no cambiar)<input id="fc1" type="password" autocomplete="new-password"></label>
+    <label class="fl2" style="margin-bottom:12px">Repetir contraseña<input id="fc2" type="password" autocomplete="new-password"></label>
     <p class="error" role="alert" hidden></p>
-    <div class="barra" style="margin:0 0 4px"><button id="ok">Guardar</button><button type="button" class="sec" id="bcc">${ic('lck',16)} Cambiar contraseña</button></div>`;
+    <button id="ok">Guardar</button>`;
   const err=t=>{const p=$('.error',contenedor);p.textContent=t;p.hidden=!t};
   const pintaLogo=()=>{const v=$('#lv',contenedor);if(!v)return;v.innerHTML=logoApp?`<img src="${logoApp}" alt="" style="max-width:40px;max-height:40px">`:ic('mus',22);$('#bq2',contenedor).hidden=!logoApp};
   pintaLogo();
@@ -506,9 +509,14 @@ vistas.cuenta=contenedor=>{
       return;
     }
     if(b.id==='bv2'){try{await recargarUsuarioAuth(auth.currentUser)}catch(e2){}return vistas.cuenta(contenedor)}
-    if(b.id==='bcc')return abrirCambioClave();
     if(b.id!=='ok')return;
-    const nombre=$('#fn',contenedor).value.trim();
+    const nombre=$('#fn',contenedor).value.trim(),c1=$('#fc1',contenedor).value,c2=$('#fc2',contenedor).value;
+    if(c1&&c1!==c2)return err('Las contraseñas no coinciden.');
+    if(c1&&c1.length<6)return err('La contraseña debe tener al menos 6 caracteres.');
+    if(c1){
+      try{await cambiarMiClave(auth.currentUser,c1)}
+      catch(e2){return err(e2.code==='auth/requires-recent-login'?'Por seguridad, cierra sesión y vuelve a entrar antes de cambiar la contraseña.':'No se pudo cambiar la contraseña.')}
+    }
     const cambios={nombre:nombre||actor.correo,foto};
     guardar('usuarios',actor.id,cambios).catch(()=>aviso('No se pudo guardar tu perfil.'));
     if(m)guardar('misiones',m.id,{nombreApp:$('#fnapp',contenedor).value.trim(),logo:logoApp}).catch(()=>aviso('No se pudo guardar el botón de inicio.'));
@@ -517,27 +525,6 @@ vistas.cuenta=contenedor=>{
     aviso('Datos actualizados.');
   };
 };
-// abrirCambioClave: ventanita para cambiar la contraseña, aparte del resto de «Mi cuenta».
-function abrirCambioClave(){
-  const o=modal(`<div class="mh"><h2>Cambiar contraseña</h2><button class="ic" data-cx aria-label="Cerrar">${ic('x')}</button></div>
-    <label class="fl2" style="margin-bottom:12px">Nueva contraseña<input id="ncc1" type="password" autocomplete="new-password"></label>
-    <label class="fl2" style="margin-bottom:12px">Repetir contraseña<input id="ncc2" type="password" autocomplete="new-password"></label>
-    <p class="error" role="alert" hidden></p>
-    <div class="barra" style="justify-content:flex-end;margin:6px 0 0"><button class="sec" data-cx>Cancelar</button><button id="ccok">Cambiar</button></div>`);
-  const err=t=>{const p=$('.error',o);p.textContent=t;p.hidden=!t};
-  o.addEventListener('click',async e=>{
-    const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.cx!=null)return o.remove();
-    if(b.id!=='ccok')return;
-    const c1=$('#ncc1',o).value,c2=$('#ncc2',o).value;
-    if(!c1)return err('Escribe la nueva contraseña.');
-    if(c1!==c2)return err('Las contraseñas no coinciden.');
-    if(c1.length<6)return err('La contraseña debe tener al menos 6 caracteres.');
-    b.disabled=true;
-    try{await cambiarMiClave(auth.currentUser,c1);o.remove();aviso('Contraseña actualizada.')}
-    catch(e2){b.disabled=false;err(e2.code==='auth/requires-recent-login'?'Por seguridad, cierra sesión y vuelve a entrar antes de cambiar la contraseña.':'No se pudo cambiar la contraseña.')}
-  });
-}
 
 // ---------- Pantalla «Usuarios» ----------
 vistas.usuarios=contenedor=>{
@@ -611,12 +598,19 @@ function cablearAdministracion(cont){
   const br=$('#br',cont);if(br)br.onclick=abrirRespaldo;
 }
 
-// ---------- Pantalla «Configuración» (#configuracion): junta en pestañas Usuarios, Etiquetas, ----------
-//   Avisos, Tema y (solo Administrador) Administración. Se abre desde el panel lateral.
-//   Usuarios y Etiquetas solo aparecen si puedeEditar(); Avisos si puedePublicar(); Administración solo si esNivelAdmin().
+// ---------- Pantalla «Configuración» (#configuracion): junta en pestañas Mi cuenta, Usuarios, ----------
+//   Etiquetas, Tema y (solo Administrador) Administración. Se abre desde el panel lateral.
+//   Usuarios y Etiquetas solo aparecen si puedeEditar(); Administración solo si esNivelAdmin().
 //   Las pestañas cambian sin recargar la página (ni cambian el hash: siempre #configuracion).
-let tabCfg='usuarios';
-const tabsCfg=()=>[['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['avisos','Avisos',puedePublicar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
+let tabCfg='cuenta',tabPedida=null;
+// abrirConfig(tab): abre la pantalla Configuración directamente en esa pestaña (la usa el panel de la foto).
+// Si ya se está en Configuración, el cambio de dirección no se dispara: se vuelve a dibujar a mano.
+function abrirConfig(tab){
+  tabPedida=tab;
+  if(location.hash==='#configuracion'){salirTabCfg(tabCfg);vistas.configuracion($('#app'))}
+  else location.hash='configuracion';
+}
+const tabsCfg=()=>[['cuenta','Mi cuenta',true],['usuarios','Usuarios',puedeEditar()],['etiquetas','Etiquetas',puedeEditar()],['avisos','Avisos',puedePublicar()],['tema','Tema',true],['administracion','Administración',esNivelAdmin()]].filter(t=>t[2]);
 // salirTabCfg: limpia la suscripción/estado de la pestaña que se deja (reutilizan el «el» de Usuarios y el «zona» de Etiquetas).
 function salirTabCfg(t){
   if(t==='usuarios')el=null;
@@ -624,7 +618,7 @@ function salirTabCfg(t){
   else if(t==='avisos')salirAvisosTab();
 }
 vistas.configuracion=contenedor=>{
-  tabCfg=tabsCfg()[0][0];
+  tabCfg=tabPedida||'cuenta';tabPedida=null;
   contenedor.innerHTML=`<div class="ch2"><h1>Configuración</h1></div><div class="cf-tabs tabs" role="tablist" aria-label="Configuración"></div><div class="cf-panel"></div>`;
   const pintarTabs=()=>{
     const tabs=tabsCfg();
@@ -635,7 +629,8 @@ vistas.configuracion=contenedor=>{
   };
   const pintarPanel=()=>{
     const panel=$('.cf-panel',contenedor);panel.innerHTML='';
-    if(tabCfg==='usuarios'){el=panel;pintar()}
+    if(tabCfg==='cuenta')vistas.cuenta(panel);
+    else if(tabCfg==='usuarios'){el=panel;pintar()}
     else if(tabCfg==='etiquetas')vistas.etiquetas(panel);
     else if(tabCfg==='avisos')pintarAvisosTab(panel);
     else if(tabCfg==='tema'){panel.innerHTML=pintarTemaTab();cablearTemaTab(panel)}
@@ -999,7 +994,18 @@ estiloAvisos.textContent=`.avisos{display:flex;flex-direction:column;gap:14px}
 .avf-in{display:flex;gap:6px}.avf-in input{flex:1;min-width:0}
 .avf-sh{display:grid;gap:8px;margin:8px 0 12px}
 .avf-sh label{display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer}
-.avf-nota{margin:4px 0 12px;color:var(--gris);font-size:13px}`;
+.avf-nota{margin:4px 0 12px;color:var(--gris);font-size:13px}
+.av-foto,.av-vid{display:block;width:100%;height:auto;max-height:460px;object-fit:contain;background:var(--suave);border-radius:var(--r-m);box-shadow:var(--sombra-1)}
+.av-vid{background:#000}
+.av-foto{cursor:zoom-in}
+.av-lb{position:fixed;inset:0;z-index:400;background:#000d;display:grid;place-items:center;padding:16px;cursor:zoom-out}
+.av-lb img{max-width:96vw;max-height:92vh;object-fit:contain;border-radius:8px}
+.avf-ms{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.avf-mini{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;background:var(--suave)}
+.avf-mini img,.avf-mini video{width:100%;height:100%;object-fit:cover;display:block}
+.avf-mini button{position:absolute;top:3px;right:3px;width:22px;height:22px;min-height:0;min-width:0;padding:0;border-radius:50%;background:#000a;color:#fff;font-size:15px;line-height:1;box-shadow:none}
+.avf-mini .vb{position:absolute;left:4px;bottom:4px;background:#000a;color:#fff;border-radius:6px;font-size:10px;padding:0 5px}
+.avf-est{font-size:13px;color:var(--gris);margin:4px 0}`;
 document.head.append(estiloAvisos);
 
 const MEGAFONO='<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 6a9 9 0 010 12"/>';
@@ -1106,6 +1112,7 @@ function miniatura(u){
 }
 function cargarMiniaturas(raiz){
   if(!raiz)return;
+  raiz.querySelectorAll('video.av-vid').forEach(v=>{v.muted=true;const p=v.play();if(p&&p.catch)p.catch(()=>{})});   // videos: se repiten solos y sin sonido
   raiz.querySelectorAll('[data-pv]:not([data-ok])').forEach(a=>{
     a.dataset.ok='1';
     miniatura(a.dataset.pv).then(src=>{
@@ -1133,7 +1140,10 @@ function tarjeta(a,gestion){
     :`<button type="button" class="sec" data-av="editar" data-id="${esc(a.id)}">${sv(LAPIZ,15)} Editar</button><button type="button" class="sec" data-av="compartir" data-id="${esc(a.id)}">${sv(ENVIAR,15)} Compartir</button><button type="button" class="sec" data-av="eliminar" data-id="${esc(a.id)}">${ic('trs',15)} Eliminar</button>`);
   const videos=yt.map(x=>`<div><div class="av-yt" data-yt="${x.id}" role="button" tabindex="0" aria-label="Reproducir el video"><img src="https://i.ytimg.com/vi/${x.id}/hqdefault.jpg" alt="Miniatura del video" loading="lazy"><span class="play"><span>${sv('<path d="M9.5 7.8v8.4l7-4.2z" fill="#fff" stroke="none"/>',34)}</span></span></div><a class="av-abrir" href="${esc(x.u)}" target="_blank" rel="noopener noreferrer">Abrir en YouTube ${sv(FLECHA,14)}</a></div>`);
   const paginas=otros.map(u=>{const k=sitioDe(u);return `<a class="av-pv" href="${esc(u)}" target="_blank" rel="noopener noreferrer" data-pv="${esc(u)}"><div class="av-pvi" style="${k.bg.startsWith('linear')?'background-image:'+k.bg:'background-color:'+(k.n==='Drive'?'#e8f0fe':k.bg)}"><span class="av-pvlogo">${insignia(k,64)}</span></div><div class="av-pvt">${insignia(k,26)}<div><b>${esc(k.n)}</b><small>${esc(k.corto)}</small></div><em>Abrir ${sv(FLECHA,13)}</em></div></a>`});
-  const medios=[...videos,...paginas];
+  const subidos=mediosValidos(a.medios).map(m=>`<div>${(m.t==='vid'||m.d.startsWith('data:video'))
+    ?`<video class="av-vid" src="${esc(m.d)}" autoplay loop muted playsinline disablepictureinpicture preload="auto" aria-label="Video del aviso"></video>`
+    :`<img class="av-foto" src="${esc(m.d)}" alt="Foto del aviso" data-ver>`}</div>`);
+  const medios=[...subidos,...videos,...paginas];
   return `<article class="aviso${pend?' pend':''}${venc?' venc':''}">
     <div class="av-cab"><div><b>${esc(a.titulo||'Aviso')}</b><small>${meta}</small>${tags.length?`<div class="av-tags">${tags.map(t=>`<span class="av-tag">${esc(t)}</span>`).join('')}</div>`:''}</div></div>
     ${a.texto?`<p class="av-x">${esc(a.texto)}</p>`:''}
@@ -1150,6 +1160,82 @@ function tarjetaAvisos(){
 }
 
 // ---------------------------------------------------------------------
+// 4a. FOTOS Y VIDEOS DE LOS AVISOS
+//   Se guardan dentro del propio aviso (como las fotos de los álbumes), y Firestore limita cada documento a 1 MB:
+//   por eso las fotos se reducen y los videos se acortan, se silencian y se comprimen antes de guardarse.
+// ---------------------------------------------------------------------
+const MAX_MEDIOS=850000;      // tamaño total de fotos+videos por aviso (caracteres del texto base64 ≈ bytes)
+const MAX_MEDIOS_N=6;         // máximo de archivos por aviso
+const MAX_FOTO=300000;        // tamaño máximo de cada foto ya reducida
+const MAX_VIDEO=480000;       // tamaño máximo de cada video ya comprimido
+const MAX_SEG=8;              // segundos máximos de cada video (se corta lo que sobre)
+const kb=n=>Math.round(n/1024)+' KB';
+const mediosValidos=l=>(Array.isArray(l)?l:[]).filter(m=>m&&typeof m.d==='string'&&/^data:(image|video)\//.test(m.d));
+const bytesMedios=l=>l.reduce((t,m)=>t+m.d.length,0);
+const leerDataUrl=f=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>ko(new Error('No se pudo leer el archivo.'));r.readAsDataURL(f)});
+
+// fotoAviso: reduce la foto (máx. 1280 px) y la deja en JPEG; si pesa mucho, la vuelve a reducir
+function fotoAviso(f){
+  return new Promise((ok,ko)=>{
+    const url=URL.createObjectURL(f),i=new Image();
+    i.onload=()=>{
+      let max=1280,q=.8,d='';
+      for(let n=0;n<5;n++){
+        const k=Math.min(1,max/Math.max(i.width,i.height)),c=document.createElement('canvas');
+        c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));
+        const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(i,0,0,c.width,c.height);
+        d=c.toDataURL('image/jpeg',q);
+        if(d.length<=MAX_FOTO)break;
+        max=Math.round(max*.8);q=Math.max(.5,q-.08);
+      }
+      URL.revokeObjectURL(url);ok(d);
+    };
+    i.onerror=()=>{URL.revokeObjectURL(url);ko(new Error('No se pudo leer esa imagen.'))};
+    i.src=url;
+  });
+}
+
+// videoAviso: si ya es muy chico se guarda tal cual; si no, se vuelve a grabar en baja calidad (480 px, sin sonido, máx. 8 s)
+async function videoAviso(f,prog){
+  const url=URL.createObjectURL(f),v=document.createElement('video');
+  v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
+  try{
+    await new Promise((ok,ko)=>{v.onloadedmetadata=ok;v.onerror=()=>ko(new Error('No se pudo leer ese video. Prueba con otro (mp4 o mov).'))});
+    const dur=Math.min(isFinite(v.duration)&&v.duration>0?v.duration:MAX_SEG,MAX_SEG);
+    if(f.size<=330000&&v.duration<=MAX_SEG+1&&/^video\/(mp4|webm)$/.test(f.type))return await leerDataUrl(f);   // ya es chico: sin recomprimir (puede traer sonido; se reproduce silenciado)
+    if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw new Error('Este navegador no puede preparar videos. Usa un video más corto o un enlace de YouTube.');
+    const vw=v.videoWidth||480,vh=v.videoHeight||270;
+    let W=Math.min(480,vw),H=Math.round(W*vh/vw);W&=~1;H&=~1;
+    const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+    const tipo=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    if(!tipo)throw new Error('Este navegador no puede preparar videos. Usa un video más corto o un enlace de YouTube.');
+    const rec=new MediaRecorder(c.captureStream(24),{mimeType:tipo,videoBitsPerSecond:300000});
+    const trozos=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)trozos.push(e.data)};
+    const fin=new Promise(ok=>{rec.onstop=ok});
+    let raf=0;
+    const pinta=()=>{
+      g.drawImage(v,0,0,W,H);prog(Math.min(99,Math.round(v.currentTime/dur*100)));
+      if(v.currentTime>=dur||v.ended){if(rec.state!=='inactive')rec.stop();v.pause();return}
+      raf=requestAnimationFrame(pinta);
+    };
+    v.currentTime=0;rec.start(250);
+    await v.play();pinta();
+    await fin;cancelAnimationFrame(raf);
+    const d=await leerDataUrl(new Blob(trozos,{type:tipo.split(';')[0]}));
+    if(d.length>MAX_VIDEO)throw new Error('El video quedó muy pesado ('+kb(d.length)+'). Usa uno más corto o más simple.');
+    return d;
+  }finally{URL.revokeObjectURL(url)}
+}
+
+// verFoto: la foto en grande; se cierra tocando o con Esc
+function verFoto(src){
+  const o=document.createElement('div');o.className='av-lb';o.innerHTML='<img alt="Foto del aviso">';o.firstChild.src=src;
+  const tecla=e=>{if(e.key==='Escape'){e.stopPropagation();cierra()}};
+  const cierra=()=>{o.remove();document.removeEventListener('keydown',tecla,true)};
+  o.onclick=cierra;document.addEventListener('keydown',tecla,true);document.body.append(o);
+}
+
+// ---------------------------------------------------------------------
 // 4b. PESTAÑA «AVISOS» de Configuración (como Usuarios o Etiquetas; los formularios se abren aquí mismo)
 // ---------------------------------------------------------------------
 let panelAv=null,modoAv='lista';
@@ -1157,7 +1243,7 @@ const botonNuevoAviso=()=>`<button type="button" data-av="nuevo" title="Nuevo av
 function clicLista(e){clicMedios(e);clicAvisos(e)}
 function pintarListaAvisos(){
   const z=panelAv;if(!z||!z.isConnected)return;
-  modoAv='lista';z.onclick=clicLista;z.onkeydown=null;
+  modoAv='lista';z.onclick=clicLista;z.onkeydown=null;z.onchange=null;
   const lista=visibles().filter(gestiona);
   const pend=lista.filter(a=>a.estado==='pendiente');
   const pub=lista.filter(a=>a.estado!=='pendiente'&&vigente(a));
@@ -1189,6 +1275,7 @@ function formAviso(a){
   modoAv='form';
   let enlaces=(a&&Array.isArray(a.enlaces)?a.enlaces:[]).map(normalizaUrl).filter(Boolean);
   const dSel=nuevo?7:(a.dias==null?'':a.dias);
+  let medios=mediosValidos(a&&a.medios),ocupado=false;
   z.innerHTML=`<button type="button" class="sec avp-vol" data-avback>${ic('lft',16)} Avisos</button>
     <div class="avp-form">
     <div class="avp-cab"><h2>${nuevo?'Nuevo aviso':'Editar aviso'}</h2></div>
@@ -1197,6 +1284,12 @@ function formAviso(a){
     <div class="fl2" style="margin-bottom:12px">Enlaces (YouTube u otros)
       <div class="avf-ls" id="av_ls"></div>
       <div class="avf-in"><input id="av_u" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pega un enlace (YouTube, Spotify, Drive…)" aria-label="Pegar un enlace"><button type="button" class="sec" id="av_a">Añadir</button></div>
+    </div>
+    <div class="fl2" style="margin-bottom:12px">Fotos o videos
+      <div class="avf-ms" id="av_ms"></div>
+      <div class="avf-in"><button type="button" class="sec" id="av_f">${ic('img',16)} Añadir foto o video</button></div>
+      <input type="file" id="av_file" accept="image/*,video/*" multiple hidden>
+      <p class="avf-est" id="av_est"></p>
     </div>
     <label class="fl2" style="margin-bottom:4px">Duración<select id="av_d">${DURACIONES.map(([v,t])=>`<option value="${v}" ${String(v)===String(dSel)?'selected':''}>${t}</option>`).join('')}</select></label>
     <p class="avf-nota">${nuevo?'Se cuenta desde que lo publicas.':'Si cambias la duración, se vuelve a contar desde ahora.'} Pasado ese tiempo el aviso deja de verse (solo tú lo verás atenuado para poder borrarlo).</p>
@@ -1207,6 +1300,13 @@ function formAviso(a){
   const err=t=>{const p=$('.error',z);p.textContent=t;p.hidden=!t};
   const pintaLs=()=>{$('#av_ls',z).innerHTML=enlaces.map((l,i)=>{const k=sitioDe(l),c=k.corto.length>40?k.corto.slice(0,39)+'…':k.corto;return `<div class="avf-fila">${insignia(k,22)}<a href="${esc(l)}" target="_blank" rel="noopener noreferrer" title="${esc(l)}"><b>${esc(k.n)}</b> · ${esc(c)}</a><button type="button" data-rx="${i}" aria-label="Quitar este enlace" title="Quitar">&times;</button></div>`}).join('')};
   pintaLs();
+  const est=$('#av_est',z);
+  const avisoUso=()=>{est.textContent='Los videos se acortan a '+MAX_SEG+' segundos, van sin sonido y se repiten. Espacio usado: '+kb(bytesMedios(medios))+' de '+kb(MAX_MEDIOS)+'.'};
+  const pintaMs=()=>{
+    $('#av_ms',z).innerHTML=medios.map((m,i)=>`<div class="avf-mini">${(m.t==='vid'||m.d.startsWith('data:video'))?`<video src="${esc(m.d)}" muted playsinline preload="metadata"></video><span class="vb">video</span>`:`<img src="${esc(m.d)}" alt="">`}<button type="button" data-mx="${i}" aria-label="Quitar" title="Quitar">&times;</button></div>`).join('');
+    avisoUso();
+  };
+  pintaMs();
   // agrega: pasa lo escrito en el cuadro de enlace a la lista. Devuelve false si lo escrito no sirve.
   const agrega=()=>{
     const i=$('#av_u',z),v=i.value.trim();if(!v)return true;
@@ -1219,14 +1319,15 @@ function formAviso(a){
   const aceptar=()=>{
     const titulo=$('#av_t',z).value.trim();
     if(!titulo)return err('Escribe un título para el aviso.');
+    if(ocupado)return err('Espera a que termine de prepararse el archivo.');
     if(!agrega())return;
     const texto=$('#av_x',z).value.trim(),dv=$('#av_d',z).value,dias=dv===''?null:+dv;
     let p;
     if(nuevo){
       if(!puedePublicar())return err('No tienes permiso para publicar avisos aquí.');
-      p=crear('avisos',{titulo,texto,enlaces,dias,expiraEn:dias?Date.now()+dias*DIA:null,misionId:ambitoActual(),estado:'publicado',autorId:u.id,autorNombre:u.nombre||u.correo});
-    }else if(a.estado==='pendiente')p=guardar('avisos',a.id,{titulo,texto,enlaces,dias});          // el tiempo empieza al publicarlo
-    else p=guardar('avisos',a.id,{titulo,texto,enlaces,dias,expiraEn:dias?Date.now()+dias*DIA:null});
+      p=crear('avisos',{titulo,texto,enlaces,medios,dias,expiraEn:dias?Date.now()+dias*DIA:null,misionId:ambitoActual(),estado:'publicado',autorId:u.id,autorNombre:u.nombre||u.correo});
+    }else if(a.estado==='pendiente')p=guardar('avisos',a.id,{titulo,texto,enlaces,medios,dias});          // el tiempo empieza al publicarlo
+    else p=guardar('avisos',a.id,{titulo,texto,enlaces,medios,dias,expiraEn:dias?Date.now()+dias*DIA:null});
     // se espera a la base de datos: si las reglas de Firestore rechazan «avisos», se dice en vez de fingir que se guardó
     const bt=$('#av_ok',z);if(bt)bt.disabled=true;
     Promise.resolve(p).then(()=>{if(panelAv===z)pintarListaAvisos();aviso(nuevo?'Aviso publicado.':'Aviso guardado.')})
@@ -1237,7 +1338,28 @@ function formAviso(a){
     if(b.dataset.avback!=null)pintarListaAvisos();
     else if(b.id==='av_ok')aceptar();
     else if(b.id==='av_a')agrega();
+    else if(b.id==='av_f'){if(!ocupado)$('#av_file',z).click()}
+    else if(b.dataset.mx!=null){medios.splice(+b.dataset.mx,1);err('');pintaMs()}
     else if(b.dataset.rx!=null){enlaces.splice(+b.dataset.rx,1);pintaLs()}
+  };
+  z.onchange=async e=>{
+    if(e.target.id!=='av_file')return;
+    const fs=[...e.target.files];e.target.value='';
+    ocupado=true;
+    for(const f of fs){
+      try{
+        const esVid=f.type.startsWith('video/'),esImg=f.type.startsWith('image/');
+        if(!esVid&&!esImg){err('«'+f.name+'» no es una foto ni un video.');continue}
+        if(medios.length>=MAX_MEDIOS_N){err('Máximo '+MAX_MEDIOS_N+' archivos por aviso.');break}
+        est.textContent=esVid?'Preparando video… 0% (no cierres esta pantalla)':'Preparando foto…';
+        const d=esVid?await videoAviso(f,p=>{if(panelAv===z)est.textContent='Preparando video… '+p+'% (no cierres esta pantalla)'}):await fotoAviso(f);
+        if(panelAv!==z)return;
+        if(bytesMedios(medios)+d.length>MAX_MEDIOS){err('No cabe: el aviso llegó al límite de tamaño ('+kb(MAX_MEDIOS)+'). Quita algo o usa un archivo más corto.');continue}
+        medios.push({t:esVid?'vid':'img',d});err('');
+      }catch(x){if(panelAv===z)err(x&&x.message||'No se pudo preparar el archivo.')}
+      if(panelAv===z)pintaMs();
+    }
+    ocupado=false;if(panelAv===z)pintaMs();
   };
   z.onkeydown=e=>{
     if(e.key!=='Enter')return;
@@ -1265,7 +1387,7 @@ function formCompartir(a){
     </div>`;
   window.scrollTo(0,0);
   const err=t=>{const p=$('.error',z);p.textContent=t;p.hidden=!t};
-  z.onkeydown=null;
+  z.onkeydown=null;z.onchange=null;
   z.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.dataset.avback!=null)return pintarListaAvisos();
@@ -1276,7 +1398,7 @@ function formCompartir(a){
     marcados.forEach(d=>{
       const dest=d||null;
       if(AV.some(x=>x.origenId===a.id&&(x.misionId||null)===dest)){repetidos++;return}   // ya se le envió antes
-      envios.push(crear('avisos',{titulo:a.titulo,texto:a.texto||'',enlaces:a.enlaces||[],dias:a.dias==null?null:a.dias,expiraEn:null,misionId:dest,estado:'pendiente',autorId:u.id,autorNombre:u.nombre||u.correo,deNombre:nombreEspacioAviso(),origenId:a.id}));
+      envios.push(crear('avisos',{titulo:a.titulo,texto:a.texto||'',enlaces:a.enlaces||[],medios:mediosValidos(a.medios),dias:a.dias==null?null:a.dias,expiraEn:null,misionId:dest,estado:'pendiente',autorId:u.id,autorNombre:u.nombre||u.correo,deNombre:nombreEspacioAviso(),origenId:a.id}));
       enviados++;
     });
     if(panelAv===z)pintarListaAvisos();
@@ -1296,7 +1418,7 @@ function reproducir(y){
   f.title='Video de YouTube';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
   y.removeAttribute('data-yt');y.removeAttribute('role');y.removeAttribute('tabindex');y.innerHTML='';y.append(f);
 }
-function clicMedios(e){const y=e.target.closest('[data-yt]');if(y)reproducir(y)}
+function clicMedios(e){const y=e.target.closest('[data-yt]');if(y)return reproducir(y);const im=e.target.closest('[data-ver]');if(im)verFoto(im.src)}
 
 function clicAvisos(e){
   const b=e.target.closest('[data-av]');if(!b)return;
